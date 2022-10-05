@@ -5,7 +5,64 @@
   <artifactId>mercury-services-commons</artifactId>
   <packaging>pom</packaging>
   <version>1.0</version>
+  <modules>
+    <module>commons</module>
+  </modules>
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
+  <profiles>
+    <profile>
+      <id>default</id>
+      <activation>
+        <activeByDefault>true</activeByDefault>
+      </activation>
+      <properties>
+        <java.version>11</java.version>
+        <dropwizard.version>2.0.32</dropwizard.version>
+        <jackson.databind.version>2.13.3</jackson.databind.version>
+        <jackson.annotations.version>2.13.3</jackson.annotations.version>
+        <guice.version>4.1.0</guice.version>
+        <lombok.version>1.18.6</lombok.version>
+        <mockito.version>2.27.0</mockito.version>
+        <maven.compiler.source>11</maven.compiler.source>
+        <maven.compiler.target>11</maven.compiler.target>
+        <aws.java.sdk.version>1.12.264</aws.java.sdk.version>
+        <jknack.handlebars.version>4.2.1</jknack.handlebars.version>
+        <junit.version>4.12</junit.version>
+        <slf4j.version>1.7.5</slf4j.version>
+        <mysql.connector.version>8.0.16</mysql.connector.version>
+        <mybatis.version>3.5.6</mybatis.version>
+        <mybatis.guice.version>3.12</mybatis.guice.version>
+        <google.guava.version>27.1-jre</google.guava.version>
+        <io.searchbox.jest.version>5.3.3</io.searchbox.jest.version>
+        <org.coursera.dropwizard.metrics.version>1.1.13</org.coursera.dropwizard.metrics.version>
+        <assertj.core.version>3.8.0</assertj.core.version>
+        <spring.sercurity.crypto.version>4.2.3.RELEASE</spring.sercurity.crypto.version>
+      </properties>
+      <dependencies>
+        <!-- Removed from java11 but required by jersey -->
+        <dependency>
+          <groupId>javax.xml.bind</groupId>
+          <artifactId>jaxb-api</artifactId>
+          <version>2.3.0</version>
+        </dependency>
+        <dependency>
+          <groupId>com.sun.xml.bind</groupId>
+          <artifactId>jaxb-core</artifactId>
+          <version>2.3.0</version>
+        </dependency>
+        <dependency>
+          <groupId>com.sun.xml.bind</groupId>
+          <artifactId>jaxb-impl</artifactId>
+          <version>2.3.0</version>
+        </dependency>
+        <dependency>
+          <groupId>javax.activation</groupId>
+          <artifactId>javax.activation-api</artifactId>
+          <version>1.2.0</version>
+        </dependency>
+      </dependencies>
+    </profile>
+  </profiles>
 </project>
