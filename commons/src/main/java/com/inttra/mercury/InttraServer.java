@@ -3,6 +3,7 @@ package com.inttra.mercury;
 import com.codahale.metrics.health.HealthCheck;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
+import com.google.inject.Module;
 import com.inttra.mercury.auth.AuthenticationFilter;
 import com.inttra.mercury.config.ApplicationConfiguration;
 import com.inttra.mercury.config.ConfigProcessingServerCommand;
@@ -66,6 +67,7 @@ public class InttraServer<T extends ApplicationConfiguration> extends Applicatio
 
     private static final String HEALTH_CHECK_BASIC_FUNCTIONALITY = "Basic functionality";
     private static final String DATABASE_HEALTH_CHECK = "Database Health Check";
+
 
     private Injector injector;
     private T config;
