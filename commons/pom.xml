@@ -6,11 +6,12 @@
         <artifactId>mercury-services-commons</artifactId>
         <groupId>com.inttra.mercury</groupId>
         <version>1.0</version>
+        <relativePath>../pom.xml</relativePath>
     </parent>
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.inttra.mercury</groupId>
     <artifactId>commons</artifactId>
-    <version>1.0.0.alpha.02</version>
+    <version>1.0.0.alpha.03</version>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
