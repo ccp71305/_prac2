@@ -11,7 +11,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.inttra.mercury</groupId>
     <artifactId>commons</artifactId>
-    <version>1.R.01</version>
+    <version>1.R.Alpha-01</version>
     <dependencies>
         <dependency>
             <groupId>io.dropwizard</groupId>
