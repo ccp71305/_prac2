@@ -11,7 +11,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.inttra.mercury</groupId>
     <artifactId>commons</artifactId>
-    <version>1.R.Alpha-02</version>
+    <version>1.R.Alpha-03</version>
     <properties>
         <maven.compiler.version>3.8.1</maven.compiler.version>
         <maven.compiler.source>11</maven.compiler.source>
@@ -26,7 +26,7 @@
         <mockito.version>2.27.0</mockito.version>
         <junit.version>4.12</junit.version>
         <slf4j.version>1.7.5</slf4j.version>
-        <google.guava.version>27.1-jre</google.guava.version>
+        <google.guava.version>31.1-jre</google.guava.version>
         <org.coursera.dropwizard.metrics.version>1.1.13</org.coursera.dropwizard.metrics.version>
         <jackson.dataformat.yaml.version>2.14.1</jackson.dataformat.yaml.version>
         <spring.sercurity.crypto.version>4.2.3.RELEASE</spring.sercurity.crypto.version>
