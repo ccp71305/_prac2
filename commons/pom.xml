@@ -19,7 +19,6 @@
         <aws.java.sdk.version>1.12.264</aws.java.sdk.version>
         <guice.version>4.1.0</guice.version>
         <lombok.version>1.18.6</lombok.version>
-        <java.version>11</java.version>
         <dropwizard.version>2.1.4</dropwizard.version>
         <jackson.databind.version>2.13.4.2</jackson.databind.version>
         <jackson.annotations.version>2.13.4</jackson.annotations.version>
