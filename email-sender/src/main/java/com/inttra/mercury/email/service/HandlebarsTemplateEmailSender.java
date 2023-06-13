@@ -1,0 +1,143 @@
+package com.inttra.mercury.email.service;
+
+import com.github.jknack.handlebars.Template;
+import com.google.inject.Singleton;
+import com.inttra.mercury.email.constants.EmailContants;
+import com.inttra.mercury.email.model.EmailContent;
+import com.inttra.mercury.email.model.EmailSendResult;
+import com.inttra.mercury.email.model.HandlebarsEmailTemplate;
+import lombok.extern.slf4j.Slf4j;
+
+import javax.inject.Inject;
+import javax.mail.internet.AddressException;
+import javax.mail.internet.InternetAddress;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.io.UnsupportedEncodingException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+@Slf4j
+@Singleton
+public class HandlebarsTemplateEmailSender implements TemplateEmailSender {
+
+    private SimpleEmailSender simpleEmailSender;
+    private RawEmailSender rawEmailSender;
+    private EmailTemplatesLoader emailTemplatesLoader;
+    private static final int MAX_RECIPIENTS_SIZE = 40;
+
+    @Inject
+    public HandlebarsTemplateEmailSender(SimpleEmailSender simpleEmailSender,
+                                         RawEmailSender rawEmailSender,
+                                         EmailTemplatesLoader emailTemplatesLoader) {
+        this.simpleEmailSender = simpleEmailSender;
+        this.rawEmailSender = rawEmailSender;
+        this.emailTemplatesLoader = emailTemplatesLoader;
+    }
+
+    @Override
+    public EmailSendResult sendTemplateEmail(String templateName,
+                                             String toEmail,
+                                             String toName,
+                                             Map<String, Object> vars) {
+
+        return simpleEmailSender.sendEmail(generateEmail(templateName, toEmail, toName, vars));
+    }
+    
+    protected EmailContent generateEmail(String templateName,
+            String toEmail,
+            String toName,
+            Map<String, Object> vars) {
+
+    	HandlebarsEmailTemplate handlebarsEmailTemplate = emailTemplatesLoader.getTemplate(templateName);
+    	
+    	return new EmailContent(
+                new String[]{toEmail},
+                evaluateTemplate(handlebarsEmailTemplate.getSource(), vars).orElse(null),
+                evaluateTemplate(handlebarsEmailTemplate.getSubject(), vars).orElse(null),
+                evaluateTemplate(handlebarsEmailTemplate.getContentHtml(), vars).orElse(null),
+                evaluateTemplate(handlebarsEmailTemplate.getContentText(), vars).orElse(null)
+            );
+    	
+    }
+
+    @Override
+    public EmailResultCollector<EmailSendResult> sendTemplateEmail(String templateName,
+                                                                   List<String> toEmails,
+                                                                   Map<String, Object> vars) {
+        HandlebarsEmailTemplate handlebarsEmailTemplate = emailTemplatesLoader.getTemplate(templateName);
+        if(!toEmails.isEmpty()){
+            Optional<String> commaSepEmails = toEmails.stream().filter(str -> str.contains(",")).findAny();
+            if(commaSepEmails.isPresent()) {
+                toEmails = filterInvalidAddress(splitEmailsIfJoined(toEmails));
+            }else{
+                toEmails = filterInvalidAddress(toEmails);
+            }
+        }
+        String source = evaluateTemplate(handlebarsEmailTemplate.getSource(), vars).orElse(null);
+        String subject = evaluateTemplate(handlebarsEmailTemplate.getSubject(), vars).orElse(null);
+        String contentHtml = evaluateTemplate(handlebarsEmailTemplate.getContentHtml(), vars).orElse(null);
+        String contentText = evaluateTemplate(handlebarsEmailTemplate.getContentText(), vars).orElse(null);
+        String replyToAddress = vars != null ? (String)vars.getOrDefault(EmailContants.REPLY_TO_ADDRESS,null) : null;
+        
+        EmailResultCollector<EmailSendResult> sendResults = new EmailResultCollectorImpl();
+
+        // AWS SES Email recipients list size is up to maximum 50
+        List<List<String>> partitionList = splitEmailEqually(toEmails);
+        partitionList.forEach(p -> {
+                EmailContent content = new EmailContent(p.toArray(new String[p.size()]),
+                                                        source, subject, contentHtml, contentText, replyToAddress);
+                sendResults.process(rawEmailSender.sendEmail(content,vars));
+            });
+        return sendResults;
+    }
+
+    private Optional<String> evaluateTemplate(Template template, Map<String, Object> vars) {
+        if (template == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(template.apply(vars));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public List<String> filterInvalidAddress(List<String> toEmails) {
+        return toEmails.stream()
+            .filter(e -> {
+                 try {
+                    InternetAddress address = new InternetAddress(e, null);
+                    address.validate();
+                    return true;
+                } catch (UnsupportedEncodingException | AddressException ex) {
+                    log.error("Filter invalid email address: {}, reason: {}", e, ex.getMessage());
+                }
+                return false;
+            })
+            .collect(Collectors.toList());
+    }
+
+    private List<List<String>> splitEmailEqually(List<String> toEmails) {
+        List<List<String>> partitions = new ArrayList<>();
+        for (int i = 0; i < toEmails.size(); i += MAX_RECIPIENTS_SIZE) {
+            partitions.add(toEmails.subList(i, Math.min(i + MAX_RECIPIENTS_SIZE, toEmails.size())));
+        }
+        return partitions;
+    }
+    
+    // Splits a comma separated list of emails to a list of individual emails 
+    private List<String> splitEmailsIfJoined(List<String> toEmails){        
+        return Stream.of(toEmails)// Stream of List<String>
+            .flatMap(Collection::stream) // Stream of String
+            .flatMap(str -> Arrays.stream(str.split(","))) 
+            .map(String::trim) // trim any leading/trailing white spaces
+            .collect(Collectors.toList());
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "Source": "Xin Wang <example@alpha.inttra.com>",
+  "Template": {
+    "TemplateName": "ExampleTemplate",
+    "SubjectPart": "{{firstName}}'s Subscription Preferences",
+    "HtmlPart": "{{#* inline \"fullName\"}}{{firstName}}{{#if lastName}} {{lastName}}{{/if}}{{/inline~}}\n<h1>Hello {{> fullName}}!</h1><p>You have listed the following people as your friends:</p><ul>{{#each friends}}<li>{{> fullName}}</li>{{/each}}</ul>",
+    "TextPart": "{{#* inline \"fullName\"}}{{firstName}}{{#if lastName}} {{lastName}}{{/if}}{{/inline~}}\nHello {{> fullName}}! You have listed the following people as your friends:\n{{#each friends}}- {{> fullName}}\n{{/each}}"
+  }
+}
