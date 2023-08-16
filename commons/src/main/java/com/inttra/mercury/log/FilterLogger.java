@@ -3,7 +3,7 @@ package com.inttra.mercury.log;
 import com.inttra.mercury.resources.util.HttpHeaderEnum;
 import org.glassfish.jersey.message.internal.ReaderWriter;
 
-import javax.ws.rs.core.MultivaluedMap;
+import jakarta.ws.rs.core.MultivaluedMap;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

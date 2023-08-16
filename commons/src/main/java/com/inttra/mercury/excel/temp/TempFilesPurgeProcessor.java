@@ -1,10 +1,10 @@
 package com.inttra.mercury.excel.temp;
 
+import com.google.inject.Inject;
 import com.inttra.mercury.excel.config.ExcelConfiguration;
 import com.inttra.mercury.listener.Listener;
 import lombok.extern.slf4j.Slf4j;
 
-import javax.inject.Inject;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;

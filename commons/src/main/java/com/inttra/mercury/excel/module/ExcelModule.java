@@ -6,7 +6,7 @@ import com.inttra.mercury.excel.config.ExcelConfiguration;
 import com.inttra.mercury.excel.temp.TempFilesPurgeProcessor;
 import com.inttra.mercury.listener.FixedDelayListenerManager;
 import com.inttra.mercury.util.ResourceHelper;
-import io.dropwizard.setup.Environment;
+import io.dropwizard.core.setup.Environment;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.util.DefaultTempFileCreationStrategy;
 import org.apache.poi.util.TempFile;

@@ -4,7 +4,7 @@ import com.google.common.base.Strings;
 import com.inttra.mercury.resources.util.HttpHeaderEnum;
 import com.inttra.mercury.resources.util.LanguageMapper;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Locale;
 import java.util.UUID;
 

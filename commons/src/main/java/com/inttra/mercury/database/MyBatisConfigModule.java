@@ -3,7 +3,7 @@ package com.inttra.mercury.database;
 import com.google.inject.Provider;
 import com.google.inject.Scopes;
 import com.inttra.mercury.config.DatabaseAppConfig;
-import io.dropwizard.setup.Environment;
+import io.dropwizard.core.setup.Environment;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.mybatis.guice.datasource.helper.JdbcHelper;
 

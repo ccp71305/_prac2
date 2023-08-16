@@ -10,7 +10,7 @@ import com.google.inject.AbstractModule;
 import com.inttra.mercury.config.ElasticSearchServiceConfig;
 import com.inttra.mercury.elasticsearch.JestClientBuilder;
 import com.inttra.mercury.elasticsearch.JestClientRetryHandler;
-import io.dropwizard.setup.Environment;
+import io.dropwizard.core.setup.Environment;
 import io.searchbox.client.JestClient;
 import io.searchbox.client.JestClientFactory;
 import io.searchbox.client.config.HttpClientConfig;

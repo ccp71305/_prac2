@@ -18,22 +18,23 @@ import com.inttra.mercury.health.DatabaseHealthCheck;
 import com.inttra.mercury.module.ApplicationConfigurationInjector;
 import com.inttra.mercury.module.JerseyClientModule;
 import com.inttra.mercury.resources.InttraServerResource;
-import io.dropwizard.Application;
-import io.dropwizard.Bundle;
-import io.dropwizard.cli.CheckCommand;
-import io.dropwizard.cli.Command;
+import io.dropwizard.core.ConfiguredBundle;
+import io.dropwizard.core.Application;
+import io.dropwizard.core.cli.CheckCommand;
+import io.dropwizard.core.cli.Command;
 import io.dropwizard.servlets.tasks.Task;
-import io.dropwizard.setup.Bootstrap;
-import io.dropwizard.setup.Environment;
+import io.dropwizard.core.setup.Bootstrap;
+import io.dropwizard.core.setup.Environment;
 import lombok.Builder;
 import lombok.Singular;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.jetty.servlets.DoSFilter;
 import org.glassfish.jersey.server.filter.RolesAllowedDynamicFeature;
 
-import javax.ws.rs.client.Client;
-import javax.ws.rs.ext.ExceptionMapper;
+import jakarta.ws.rs.client.Client;
+import jakarta.ws.rs.ext.ExceptionMapper;
 import java.util.ArrayList;
+import java.util.EventListener;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,7 +82,7 @@ public class InttraServer<T extends ApplicationConfiguration> extends Applicatio
     private HashMap<String, Class<? extends HealthCheck>> healthCheckMap;
     private Class<T> configurationClass;
     private List<ExceptionMapper> exceptionMappers;
-    private List<Bundle> bundles;
+    private List<ConfiguredBundle> bundles;
     private List<PostSetupHook<T>> postSetupHooks;
 
     /**
@@ -100,7 +101,7 @@ public class InttraServer<T extends ApplicationConfiguration> extends Applicatio
                         HashMap<String, Class<? extends HealthCheck>> healthCheckMap,
                         Class<T> configurationClass,
                         List<ExceptionMapper> exceptionMappers,
-                        @Singular List<Bundle> bundles,
+                        @Singular List<ConfiguredBundle> bundles,
                         @Singular List<PostSetupHook<T>> postSetupHooks) {
         this.guiceModules = guiceModules;
         this.moduleGenerators = moduleGenerators;
@@ -118,7 +119,7 @@ public class InttraServer<T extends ApplicationConfiguration> extends Applicatio
     public void initialize(Bootstrap<T> bootstrap) {
         setupConfigurationFactoryFactory(bootstrap);
         if (bundles != null) {
-        	for (Bundle bundle : bundles) {
+        	for (ConfiguredBundle bundle : bundles) {
         		bootstrap.addBundle(bundle);
         	}
         }
@@ -185,7 +186,7 @@ public class InttraServer<T extends ApplicationConfiguration> extends Applicatio
 
         injector = Guice.createInjector(guiceModules);
 
-        environment.servlets().addServletListeners(new ServletContextListener(injector));
+        environment.servlets().addServletListeners((EventListener) new ServletContextListener(injector));
     }
 
     private void configureSecurity(Environment environment) {

@@ -3,7 +3,7 @@ package com.inttra.mercury.log;
 import lombok.extern.slf4j.Slf4j;
 import org.glassfish.jersey.message.internal.ReaderWriter;
 
-import javax.ws.rs.core.MultivaluedMap;
+import jakarta.ws.rs.core.MultivaluedMap;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
