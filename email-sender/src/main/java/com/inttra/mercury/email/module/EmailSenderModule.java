@@ -6,7 +6,7 @@ import com.amazonaws.services.simpleemail.AmazonSimpleEmailServiceClientBuilder;
 import com.google.inject.AbstractModule;
 import com.inttra.mercury.email.service.HandlebarsTemplateEmailSender;
 import com.inttra.mercury.email.service.TemplateEmailSender;
-import io.dropwizard.setup.Environment;
+import io.dropwizard.core.setup.Environment;
 
 public class EmailSenderModule extends AbstractModule {
 

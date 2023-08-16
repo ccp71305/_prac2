@@ -1,6 +1,7 @@
 package com.inttra.mercury.email.service;
 
 import com.github.jknack.handlebars.Template;
+import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.inttra.mercury.email.constants.EmailContants;
 import com.inttra.mercury.email.model.EmailContent;
@@ -8,7 +9,6 @@ import com.inttra.mercury.email.model.EmailSendResult;
 import com.inttra.mercury.email.model.HandlebarsEmailTemplate;
 import lombok.extern.slf4j.Slf4j;
 
-import javax.inject.Inject;
 import javax.mail.internet.AddressException;
 import javax.mail.internet.InternetAddress;
 import java.io.IOException;
