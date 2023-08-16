@@ -1,0 +1,21 @@
+server:
+  type: default
+  rootPath: /network
+  applicationContextPath: /
+  adminContextPath: /network/admin
+  applicationConnectors:
+    - type: http
+      port: 8095
+  adminConnectors:
+    - type: http
+      port: 8096
+
+database:
+  driverClass: com.mysql.jdbc.Driver
+  user:  admin
+  password: @#$%#$%&##
+  url: jdbc:mysql://localhost:3306/Network
+  initialSize: 5
+  minSize: 5
+  maxSize: 35
+

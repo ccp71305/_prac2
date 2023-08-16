@@ -1,5 +1,6 @@
 package com.inttra.mercury.excel.impl;
 
+import com.inttra.mercury.security.CSVInjectionHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
@@ -135,7 +136,7 @@ public class ExcelWriter implements AutoCloseable {
     private void setCellValue(Cell cell, Object value) {
         if (value != null) {
             if (value instanceof String) {
-                cell.setCellValue((String) value);
+                cell.setCellValue(CSVInjectionHandler.escapeValue((String) value));
             } else if (value instanceof Double) {
                 cell.setCellValue((Double) value);
             } else if (value instanceof Integer) {

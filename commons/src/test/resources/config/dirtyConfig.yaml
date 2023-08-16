@@ -1,0 +1,31 @@
+#  softNofileLimit: 1000
+#  hardNofileLimit: 1000
+server:
+  type: default
+  rootPath: /network
+  applicationContextPath: /
+  adminContextPath: /network/admin
+  applicationConnectors:
+    - type: http
+      port: 8095
+  adminConnectors:
+    - type: http
+      port: 8096
+
+# Database settings.
+database:
+  # the name of the JDBC driver, mysql in our case
+  driverClass: com.mysql.jdbc.Driver
+  # plain text user. Use `${awsps:/key}` placeholder to use Parameter Store (set up EC2 -> Parameter Store)
+  user:  admin
+  # # plain text password. Use `${awsps:/key}` placeholder to use Parameter Store (set up EC2 -> Parameter Store)
+  password: @#$%#$%&##
+  # the JDBC URL; the database is called Network
+#  url: jdbc:mysql://network.cwn04vp6nhxu.us-east-1.rds.amazonaws.com:3306/Network
+  url: jdbc:mysql://localhost:3306/Network
+  # Connection pool Settings
+  initialSize: 5
+  minSize: 5
+  maxSize: 35
+
+   #### This is going to break application ${awsps:/never/known/key}. Ha!

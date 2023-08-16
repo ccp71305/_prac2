@@ -20,6 +20,7 @@
     <dropwizard.version>2.1.4</dropwizard.version>
     <jackson.databind.version>2.13.4.2</jackson.databind.version>
     <jackson.annotations.version>2.13.4</jackson.annotations.version>
+    <jackson-dataformat-csv>2.13.4</jackson-dataformat-csv>
     <mockito.version>2.27.0</mockito.version>
     <junit.version>4.12</junit.version>
     <slf4j.version>1.7.5</slf4j.version>
@@ -244,6 +245,17 @@
       <groupId>org.apache.poi</groupId>
       <artifactId>poi-ooxml</artifactId>
       <version>${apache.poi.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.dataformat</groupId>
+      <artifactId>jackson-dataformat-csv</artifactId>
+      <version>${jackson-dataformat-csv}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-databind</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
   </dependencies>
 </project>
