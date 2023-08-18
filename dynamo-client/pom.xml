@@ -54,7 +54,7 @@
                 <artifactId>maven-shade-plugin</artifactId>
                 <version>2.3</version>
                 <configuration>
-                    <finalName>email-sender-${project.version}</finalName>
+                    <finalName>dynamo-client-${project.version}</finalName>
                     <createDependencyReducedPom>true</createDependencyReducedPom>
                     <filters>
                         <filter>
