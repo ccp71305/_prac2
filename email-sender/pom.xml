@@ -5,7 +5,7 @@
     <artifactId>email-sender</artifactId>
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.inttra.mercury</groupId>
-    <version>1.0</version>
+    <version>${dependency.version}</version>
 
     <parent>
         <artifactId>mercury-services-commons</artifactId>
