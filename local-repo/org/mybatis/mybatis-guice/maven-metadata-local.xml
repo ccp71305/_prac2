@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>org.mybatis</groupId>
+  <artifactId>mybatis-guice</artifactId>
+  <versioning>
+    <versions>
+      <version>inttra.3.19-SNAPSHOT</version>
+    </versions>
+    <lastUpdated>20231024112213</lastUpdated>
+  </versioning>
+</metadata>

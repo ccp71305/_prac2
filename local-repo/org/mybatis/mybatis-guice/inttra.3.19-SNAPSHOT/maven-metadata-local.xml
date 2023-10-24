@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata modelVersion="1.1.0">
+  <groupId>org.mybatis</groupId>
+  <artifactId>mybatis-guice</artifactId>
+  <version>inttra.3.19-SNAPSHOT</version>
+  <versioning>
+    <snapshot>
+      <localCopy>true</localCopy>
+    </snapshot>
+    <lastUpdated>20231024112213</lastUpdated>
+    <snapshotVersions>
+      <snapshotVersion>
+        <extension>jar</extension>
+        <value>inttra.3.19-SNAPSHOT</value>
+        <updated>20231024112213</updated>
+      </snapshotVersion>
+      <snapshotVersion>
+        <extension>pom</extension>
+        <value>inttra.3.19-SNAPSHOT</value>
+        <updated>20231024112213</updated>
+      </snapshotVersion>
+    </snapshotVersions>
+  </versioning>
+</metadata>
