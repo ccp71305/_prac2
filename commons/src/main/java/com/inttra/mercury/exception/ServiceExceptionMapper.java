@@ -3,8 +3,8 @@ package com.inttra.mercury.exception;
 import com.inttra.mercury.exception.model.ExceptionResponse;
 import lombok.AllArgsConstructor;
 
-import javax.ws.rs.core.Response;
-import javax.ws.rs.ext.ExceptionMapper;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.ext.ExceptionMapper;
 import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;

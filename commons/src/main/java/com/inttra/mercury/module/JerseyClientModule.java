@@ -4,9 +4,9 @@ import com.google.inject.AbstractModule;
 import com.inttra.mercury.config.ApplicationConfiguration;
 import com.inttra.mercury.filters.JerseyClientRequestLoggingFilter;
 import io.dropwizard.client.JerseyClientBuilder;
-import io.dropwizard.setup.Environment;
+import io.dropwizard.core.setup.Environment;
 
-import javax.ws.rs.client.Client;
+import jakarta.ws.rs.client.Client;
 
 /**
  *

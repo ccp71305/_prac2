@@ -8,7 +8,7 @@ import com.inttra.mercury.config.ServiceDefinition;
 import com.inttra.mercury.util.JsonSupport;
 import lombok.extern.slf4j.Slf4j;
 
-import javax.ws.rs.core.GenericType;
+import jakarta.ws.rs.core.GenericType;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;

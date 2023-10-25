@@ -6,8 +6,8 @@ import com.inttra.mercury.util.CollectionSupport;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.validator.constraints.NotEmpty;
 
-import javax.validation.constraints.NotNull;
-import javax.ws.rs.ForbiddenException;
+import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.ForbiddenException;
 import java.util.Map;
 
 @Slf4j

@@ -5,8 +5,11 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Strings;
+import com.inttra.mercury.util.JsonSupport;
 import lombok.Builder;
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -21,6 +24,7 @@ import java.util.Optional;
 @JsonInclude(JsonInclude.Include.NON_DEFAULT)
 @Data
 @Builder
+@Slf4j
 public class Token {
 
     public static final String INACTIVITY_TIMEOUT = "InactivityTimeout";
@@ -134,8 +138,28 @@ public class Token {
             case ONE_TIME_USE:
                 return addSeconds(tokenGeneratedUtc, tokenTtl).toEpochSecond();
 
-                default:
-                    return null;
+            default:
+                return null;
         }
+    }
+
+    @JsonIgnore
+    public InttraPrincipal getPrincipal() {
+        InttraPrincipal inttraPrincipal = null;
+        try {
+            if(!Strings.isNullOrEmpty(this.principalDetails)) {
+                if(userId > 0 && Strings.isNullOrEmpty(clientId)) {
+                    // User principal
+                    inttraPrincipal = JsonSupport.fromJson(this.principalDetails, User.class);
+                }
+                else if(userId <= 0 && !Strings.isNullOrEmpty(clientId)) {
+                    // Client principal
+                    inttraPrincipal = JsonSupport.fromJson(this.principalDetails, Client.class);
+                }
+            }
+        }catch (Exception ex) {
+            log.error("Error while fetching InttraPrincipal", ex);
+        }
+        return inttraPrincipal;
     }
 }

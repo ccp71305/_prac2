@@ -5,8 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.dropwizard.configuration.ConfigurationFactory;
 import io.dropwizard.configuration.ConfigurationFactoryFactory;
 import io.dropwizard.configuration.YamlConfigurationFactory;
-
-import javax.validation.Validator;
+import jakarta.validation.Validator;
 
 public class CustomConfigurationFactoryFactory<T> implements ConfigurationFactoryFactory<T> {
 

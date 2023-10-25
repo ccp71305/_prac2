@@ -2,7 +2,7 @@ package com.inttra.mercury;
 
 import com.google.inject.Injector;
 import com.inttra.mercury.config.ApplicationConfiguration;
-import io.dropwizard.setup.Environment;
+import io.dropwizard.core.setup.Environment;
 
 /**
  * Allows additional configuration of an INTTRA server after all named elements
