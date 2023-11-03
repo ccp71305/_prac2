@@ -9,6 +9,7 @@
     <module>commons</module>
     <module>dynamo-client</module>
     <module>email-sender</module>
+    <module>metrics-datadog-parent</module>
   </modules>
   <properties>
     <dependency.version>1.R.00.001</dependency.version>
@@ -21,12 +22,13 @@
     <guice.version>7.0.0</guice.version>
     <lombok.version>1.18.28</lombok.version>
     <dropwizard.version>4.0.3</dropwizard.version>
+    <metrics-datadog-version>4.0.1</metrics-datadog-version>
+    <dropwizard.metrics.version>4.0.1</dropwizard.metrics.version>
     <jackson-dataformat-csv>2.15.2</jackson-dataformat-csv>
     <mockito.version>2.27.0</mockito.version>
     <junit.version>5.10.0</junit.version>
     <slf4j.version>2.0.7</slf4j.version>
     <google.guava.version>31.1-jre</google.guava.version>
-    <org.coursera.dropwizard.metrics.version>1.1.13</org.coursera.dropwizard.metrics.version>
     <jackson.dataformat.yaml.version>2.14.1</jackson.dataformat.yaml.version>
     <spring.sercurity.crypto.version>4.2.3.RELEASE</spring.sercurity.crypto.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

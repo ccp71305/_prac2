@@ -1,1 +1,0 @@
-packageSearchIndex = [{"l":"All Packages","url":"allpackages-index.html"},{"l":"com.inttra.metrics.datadog"},{"l":"com.inttra.metrics.datadog.model"},{"l":"com.inttra.metrics.datadog.transport"},{"l":"com.inttra.metrics.serializer"}]
