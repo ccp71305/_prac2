@@ -1,0 +1,15 @@
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\serializer\Serializer.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\transport\UdpTransport.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\AwsHelper.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\model\DatadogSeries.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\serializer\JsonSerializer.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\TagUtils.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\DynamicTagsCallback.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\DefaultMetricNameFormatter.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\transport\Transport.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\MetricNameFormatter.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\model\DatadogGauge.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\model\DatadogCounter.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\transport\HttpTransport.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\DatadogReporter.java
+C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\metrics-datadog\src\main\java\com\inttra\metrics\datadog\TaggedName.java

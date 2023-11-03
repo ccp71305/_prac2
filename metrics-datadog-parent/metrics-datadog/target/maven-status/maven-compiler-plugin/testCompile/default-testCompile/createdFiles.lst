@@ -1,0 +1,8 @@
+com\inttra\metrics\datadog\DatadogReporterTest$NameMetricFilter.class
+com\inttra\metrics\datadog\TagUtilsTest.class
+com\inttra\metrics\datadog\DatadogReporterTest$1.class
+com\inttra\metrics\datadog\DatadogReporterTest.class
+com\inttra\metrics\datadog\DatadogGaugeTest.class
+com\inttra\metrics\datadog\DatadogCounterTest.class
+com\inttra\metrics\datadog\TaggedNameTest.class
+com\inttra\metrics\datadog\transport\UdpTransportTest.class

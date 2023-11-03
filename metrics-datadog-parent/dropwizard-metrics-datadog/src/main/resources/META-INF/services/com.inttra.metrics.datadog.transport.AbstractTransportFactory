@@ -1,0 +1,2 @@
+com.inttra.metrics.datadog.transport.HttpTransportFactory
+com.inttra.metrics.datadog.transport.UdpTransportFactory

@@ -1,0 +1,15 @@
+package io.dropwizard.common;
+
+import io.dropwizard.metrics.common.DatadogReporterFactory;
+import io.dropwizard.jackson.DiscoverableSubtypeResolver;
+import org.fest.assertions.api.Assertions;
+import org.junit.Test;
+
+public class DatadogReporterFactoryTest {
+  @Test
+  public void isDiscoverable() throws Exception {
+    Assertions
+        .assertThat(new DiscoverableSubtypeResolver().getDiscoveredSubtypes())
+        .contains(DatadogReporterFactory.class);
+  }
+}

@@ -1,0 +1,7 @@
+com\inttra\metrics\datadog\transport\HttpTransportFactory.class
+io\dropwizard\metrics\common\DatadogReporterFactory.class
+com\inttra\metrics\datadog\DefaultMetricNameFormatterFactory.class
+com\inttra\metrics\datadog\transport\AbstractTransportFactory.class
+com\inttra\metrics\datadog\DynamicTagsCallbackFactory.class
+com\inttra\metrics\datadog\transport\UdpTransportFactory.class
+com\inttra\metrics\datadog\MetricNameFormatterFactory.class
