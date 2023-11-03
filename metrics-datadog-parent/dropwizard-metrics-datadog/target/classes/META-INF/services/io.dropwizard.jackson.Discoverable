@@ -1,3 +1,0 @@
-com.inttra.metrics.datadog.DynamicTagsCallbackFactory
-com.inttra.metrics.datadog.MetricNameFormatterFactory
-com.inttra.metrics.datadog.transport.AbstractTransportFactory

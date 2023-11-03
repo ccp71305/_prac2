@@ -1,4 +1,0 @@
-com\inttra\metrics\datadog\DefaultMetricNameFormatterFactoryTest.class
-com\inttra\metrics\datadog\transport\HttpTransportFactoryTest.class
-com\inttra\metrics\datadog\transport\UdpTransportFactoryTest.class
-io\dropwizard\common\DatadogReporterFactoryTest.class

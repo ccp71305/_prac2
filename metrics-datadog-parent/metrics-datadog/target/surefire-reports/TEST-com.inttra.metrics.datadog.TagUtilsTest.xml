@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<testsuite tests="2" failures="0" name="com.inttra.metrics.datadog.TagUtilsTest" time="0.016" errors="0" skipped="0">
+<testsuite tests="2" failures="0" name="com.inttra.metrics.datadog.TagUtilsTest" time="0" errors="0" skipped="0">
   <properties>
     <property name="java.runtime.name" value="OpenJDK Runtime Environment"/>
     <property name="java.vm.version" value="11.0.13+8"/>
@@ -28,7 +28,7 @@
     <property name="os.name" value="Windows 10"/>
     <property name="classworlds.conf" value="C:\WorkSpace\mvn\apache-maven-3.8.4\bin\m2.conf"/>
     <property name="sun.jnu.encoding" value="Cp1252"/>
-    <property name="java.library.path" value="C:\Program Files\Eclipse Adoptium\jdk-11.0.13.8-hotspot\bin;C:\WINDOWS\Sun\Java\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\Program Files\Python310\Scripts\;C:\Program Files\Python310\;C:\Program Files\Eclipse Adoptium\jdk-11.0.13.8-hotspot\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0\;C:\WINDOWS\System32\OpenSSH\;C:\Program Files\Amazon\AWSCLI\bin\;C:\WorkSpace\mvn\apache-maven-3.8.4\bin;C:\Program Files\nodejs\;C:\Program Files\WinMerge;C:\Program Files\Git\cmd;C:\Program Files\GitHub CLI\;C:\Program Files\PuTTY\;C:\Users\sgonthkar\AppData\Local\Microsoft\WindowsApps;C:\Users\sgonthkar\AppData\Local\GitHubDesktop\bin;C:\Users\sgonthkar\AppData\Roaming\npm;C:\Program Files (x86)\GitHub CLI\;C:\Users\sgonthkar\AppData\Local\Programs\Microsoft VS Code\bin;C:\Users\sgonthkar\AppData\Local\Programs\Fiddler;C:\Program Files (x86)\Nmap;C:\Users\sgonthkar\AppData\Local\JetBrains\Toolbox\scripts;;%USERPROFILE%\AppData\Local\Microsoft\WindowsApps;."/>
+    <property name="java.library.path" value="C:\Program Files\Eclipse Adoptium\jdk-11.0.13.8-hotspot\bin;C:\WINDOWS\Sun\Java\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\Program Files\Python310\Scripts\;C:\Program Files\Python310\;C:\Program Files\Eclipse Adoptium\jdk-11.0.13.8-hotspot\bin;C:\WINDOWS\system32;C:\WINDOWS;C:\WINDOWS\System32\Wbem;C:\WINDOWS\System32\WindowsPowerShell\v1.0\;C:\WINDOWS\System32\OpenSSH\;C:\Program Files\Amazon\AWSCLI\bin\;C:\WorkSpace\mvn\apache-maven-3.8.4\bin;C:\Program Files\nodejs\;C:\Program Files\WinMerge;C:\Program Files\Git\cmd;C:\Program Files\PuTTY\;C:\Program Files\GitHub CLI\;C:\Users\sgonthkar\AppData\Local\Microsoft\WindowsApps;C:\Users\sgonthkar\AppData\Local\GitHubDesktop\bin;C:\Users\sgonthkar\AppData\Roaming\npm;C:\Program Files (x86)\GitHub CLI\;C:\Users\sgonthkar\AppData\Local\Programs\Microsoft VS Code\bin;C:\Users\sgonthkar\AppData\Local\Programs\Fiddler;C:\Program Files (x86)\Nmap;C:\Users\sgonthkar\AppData\Local\JetBrains\Toolbox\scripts;;%USERPROFILE%\AppData\Local\Microsoft\WindowsApps;."/>
     <property name="maven.conf" value="C:\WorkSpace\mvn\apache-maven-3.8.4/conf"/>
     <property name="jdk.debug" value="release"/>
     <property name="java.class.version" value="55.0"/>
@@ -45,7 +45,7 @@
     <property name="java.class.path" value="C:\WorkSpace\mvn\apache-maven-3.8.4\boot\plexus-classworlds-2.6.0.jar"/>
     <property name="java.vm.specification.version" value="11"/>
     <property name="sun.arch.data.model" value="64"/>
-    <property name="sun.java.command" value="org.codehaus.plexus.classworlds.launcher.Launcher clean verify compile package -pl commons -am"/>
+    <property name="sun.java.command" value="org.codehaus.plexus.classworlds.launcher.Launcher clean compile verify -pl metrics-datadog-parent\dropwizard-metrics-datadog -am"/>
     <property name="java.home" value="C:\Program Files\Eclipse Adoptium\jdk-11.0.13.8-hotspot"/>
     <property name="user.language" value="en"/>
     <property name="java.specification.vendor" value="Oracle Corporation"/>
@@ -65,6 +65,6 @@
     <property name="sun.desktop" value="windows"/>
     <property name="sun.cpu.isalist" value="amd64"/>
   </properties>
-  <testcase classname="com.inttra.metrics.datadog.TagUtilsTest" name="mergeTagsWithDupKey" time="0.016"/>
+  <testcase classname="com.inttra.metrics.datadog.TagUtilsTest" name="mergeTagsWithDupKey" time="0"/>
   <testcase classname="com.inttra.metrics.datadog.TagUtilsTest" name="mergeTagsWithoutDupKey" time="0"/>
 </testsuite>

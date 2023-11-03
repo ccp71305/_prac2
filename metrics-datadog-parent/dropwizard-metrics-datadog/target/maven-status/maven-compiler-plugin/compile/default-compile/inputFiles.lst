@@ -1,7 +1,0 @@
-C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\dropwizard-metrics-datadog\src\main\java\io\dropwizard\metrics\common\DatadogReporterFactory.java
-C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\dropwizard-metrics-datadog\src\main\java\com\inttra\metrics\datadog\DynamicTagsCallbackFactory.java
-C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\dropwizard-metrics-datadog\src\main\java\com\inttra\metrics\datadog\MetricNameFormatterFactory.java
-C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\dropwizard-metrics-datadog\src\main\java\com\inttra\metrics\datadog\transport\AbstractTransportFactory.java
-C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\dropwizard-metrics-datadog\src\main\java\com\inttra\metrics\datadog\transport\HttpTransportFactory.java
-C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\dropwizard-metrics-datadog\src\main\java\com\inttra\metrics\datadog\transport\UdpTransportFactory.java
-C:\WorkSpace\GitHub\mercury-services-commons\metrics-datadog-parent\dropwizard-metrics-datadog\src\main\java\com\inttra\metrics\datadog\DefaultMetricNameFormatterFactory.java
