@@ -3,6 +3,7 @@ package com.inttra.mercury.controller;
 import com.google.common.collect.Sets;
 import com.google.inject.Inject;
 import com.inttra.mercury.exception.model.ExceptionResponse;
+import jakarta.ws.rs.core.Context;
 import lombok.extern.slf4j.Slf4j;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,7 +21,7 @@ import jakarta.ws.rs.ext.Provider;
 public class MercuryWebApplicationExceptionMapper implements
         ExceptionMapper<WebApplicationException> {
 
-    @Inject
+    @Context
     private HttpServletRequest httpServletRequest;
 
     @Override
