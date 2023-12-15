@@ -7,8 +7,8 @@ import lombok.NonNull;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
-import javax.xml.bind.annotation.XmlElement;
-import javax.xml.bind.annotation.XmlTransient;
+import jakarta.xml.bind.annotation.XmlElement;
+import jakarta.xml.bind.annotation.XmlTransient;
 import java.util.List;
 
 @AllArgsConstructor
