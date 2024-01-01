@@ -1,5 +1,6 @@
 package com.inttra.mercury.dynamo.respository;
 
+import com.amazonaws.services.dynamodbv2.AmazonDynamoDB;
 import com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBMapper;
 import com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBMapperConfig;
 import com.amazonaws.services.dynamodbv2.datamodeling.DynamoDBMapperConfig.SaveBehavior;
@@ -9,6 +10,10 @@ import com.amazonaws.services.dynamodbv2.datamodeling.KeyPair;
 import com.amazonaws.services.dynamodbv2.datamodeling.PaginatedQueryList;
 import com.amazonaws.services.dynamodbv2.datamodeling.ScanResultPage;
 import com.amazonaws.services.dynamodbv2.model.AttributeValue;
+import com.amazonaws.services.dynamodbv2.model.ExecuteStatementRequest;
+import com.amazonaws.services.dynamodbv2.model.ExecuteStatementResult;
+import com.amazonaws.services.dynamodbv2.model.ReturnConsumedCapacity;
+import com.amazonaws.services.dynamodbv2.model.transform.ExecuteStatementResultJsonUnmarshaller;
 import com.google.common.base.Strings;
 import com.inttra.mercury.dynamo.respository.exception.DBRecordNotFoundException;
 import com.inttra.mercury.dynamo.respository.id.DynamoDBId;
@@ -23,6 +28,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -41,10 +47,21 @@ public abstract class DynamoDBCrudRepository<T, ID extends DynamoDBId> implement
 
     protected DynamoDBMapperConfig dynamoDBMapperConfigForUpdate;
 
+    private AmazonDynamoDB dynamoDB;
+
     public DynamoDBCrudRepository(
         DynamoDBMapper dynamoDBMapper,
         DynamoDBMapperConfig dynamoDBMapperConfig,
         DynamoRepositoryConfig entityInformation) {
+
+        this(dynamoDBMapper, dynamoDBMapperConfig, entityInformation, null);
+    }
+
+    public DynamoDBCrudRepository(
+            DynamoDBMapper dynamoDBMapper,
+            DynamoDBMapperConfig dynamoDBMapperConfig,
+            DynamoRepositoryConfig entityInformation,
+            AmazonDynamoDB amazonDynamoDB) {
 
         this.entityInformation = entityInformation;
         this.dynamoDBMapper = dynamoDBMapper;
@@ -52,6 +69,9 @@ public abstract class DynamoDBCrudRepository<T, ID extends DynamoDBId> implement
         this.domainType = entityInformation.getDomainType();
         this.dynamoDBMapperConfigForUpdate = getClonedDynamoDBMapperConfigBuilder()
                 .withSaveBehavior(SaveBehavior.UPDATE_SKIP_NULL_ATTRIBUTES).build();
+        if(amazonDynamoDB != null) {
+            this.dynamoDB = amazonDynamoDB;
+        }
     }
 
     @Override
@@ -419,6 +439,53 @@ public abstract class DynamoDBCrudRepository<T, ID extends DynamoDBId> implement
             rows.add(iterator.next());
         }
         return rows;
+    }
+
+    /***
+     *  Query the dynamodb table using SQL like statements - PartiSQL
+     *  For PartiQL reads (SELECT statement), if the total number of processed items exceeds
+     *  the maximum dataset size limit of 1 MB, the read stops and results are returned to
+     *  the user as a LastEvaluatedKey value to continue the read in a subsequent operation.
+     *  If NextToken is present, you need to paginate the result set and include NextToken.
+     *  Hence do-while loop is utilized to loop through all the results.
+     *  Note: Please use this option carefully as it has potential to return very large result set , leading to performance and memory issues.
+     * @param statement
+     * @param parameters
+     * @return
+     */
+    protected List<T> queryWithSelectStatement(String statement, List<AttributeValue> parameters) {
+        Objects.requireNonNull(statement, "Statement cannot be empty.");
+
+        if(dynamoDB == null) {
+            throw new IllegalArgumentException("DynamoDB client is not set. Use the appropriate constructor.");
+        }
+
+        ExecuteStatementRequest request = new ExecuteStatementRequest()
+                .withStatement(statement)
+                .withConsistentRead(false)
+                .withReturnConsumedCapacity(ReturnConsumedCapacity.NONE);
+        List<T> results = new ArrayList<>();
+        ExecuteStatementResult statementResult;
+        String nextToken = null;
+
+        if(parameters != null && !parameters.isEmpty()) {
+            request.setParameters(parameters);
+        }
+
+
+        do {
+            statementResult = this.dynamoDB.executeStatement(request); // execute the statement
+            List<Map<String, AttributeValue>>  iterResults =  statementResult.getItems();
+            if(iterResults != null && !iterResults.isEmpty()) {
+                results.addAll(dynamoDBMapper.marshallIntoObjects(domainType, iterResults, this.dynamoDBMapperConfig));
+            }
+
+            nextToken = statementResult.getNextToken();
+            request.setNextToken(nextToken);
+        }
+        while (!Strings.isNullOrEmpty(nextToken));
+
+        return results.stream().filter(Objects::nonNull).collect(Collectors.toList());
     }
 
     protected String getOverriddenTableName() {
