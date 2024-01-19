@@ -27,7 +27,14 @@ public class EmailResultCollectorImpl implements EmailResultCollector<EmailSendR
 				.filter((e-> e.getException() != null))
 				.collect(Collectors.toList());
 	}
-	
+
+	@Override
+	public List<EmailSendResult> getSucceededEmailList() {
+		return sendResultList.stream()
+				.filter((e-> e.getException() == null))
+				.collect(Collectors.toList());
+	}
+
 	@Override
 	public long getFailCount() {
 		return getFailedEmailListAsString().size();

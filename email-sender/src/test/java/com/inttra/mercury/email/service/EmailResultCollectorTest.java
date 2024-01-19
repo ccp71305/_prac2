@@ -149,7 +149,12 @@ public class EmailResultCollectorTest {
 		public List<SomeOtherEmailSendResult> getFailedEmailList() {
 			throw new UnsupportedOperationException("not implemented");
 		}
-		
+
+		@Override
+		public List<SomeOtherEmailSendResult> getSucceededEmailList() {
+			throw new UnsupportedOperationException("not implemented");
+		}
+
 		@Override
 		public long getFailCount() {
 			throw new UnsupportedOperationException("not implemented");

@@ -20,8 +20,4 @@ public class EmailSendResult {
     private Exception exception;
 
     private EmailContent emailContent;
-
-    public boolean emailSentSuccessfully() {
-        return exception == null;
-    }
 }
