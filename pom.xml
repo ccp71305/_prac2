@@ -11,6 +11,12 @@
     <module>email-sender</module>
     <module>metrics-datadog-parent</module>
   </modules>
+  <repositories>
+    <repository>
+      <id>local-repo</id>
+      <url>file://${project.basedir}/../local-repo</url>
+    </repository>
+  </repositories>
   <properties>
     <dependency.version>1.R.00.006</dependency.version>
     <maven-surefire-plugin.version>3.1.2</maven-surefire-plugin.version>
