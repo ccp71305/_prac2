@@ -55,10 +55,11 @@ public class SimpleEmailSender {
         try {
             String messageId = amazonSimpleEmailService.sendEmail(request).getMessageId();
             log.info("Sent email to {} from {} with id {}", content.getToEmail(), content.getSource(), messageId);
-            return EmailSendResult.builder().messageId(messageId).emailAddress(toEmail).build();
+            return EmailSendResult.builder().messageId(messageId).emailAddress(toEmail).emailContent(content).build();
         } catch (RuntimeException e) {
             log.error("Unable to send email: ", e);
             return EmailSendResult.builder().emailAddress(Strings.nullToEmpty(toEmail))
+                .emailContent(content)
                 .exception(e).build();
         }
     }

@@ -52,11 +52,12 @@ public class RawEmailSender {
             SendRawEmailRequest sendRawEmailRequest = createRawEmailRequest(content,vars);
             SendRawEmailResult sendRawEmailResult = amazonSimpleEmailService.sendRawEmail(sendRawEmailRequest);
             log.debug("Successfully Sent Email to {} with Subject {}", String.join(", ", content.getToEmail()), content.getSubject());
-            return EmailSendResult.builder().messageId(sendRawEmailResult.getMessageId()).build();
+            return EmailSendResult.builder().messageId(sendRawEmailResult.getMessageId()).emailContent(content).build();
         } catch (Exception e) {
             log.error("Failed to send email :", e);
             return EmailSendResult.builder()
                     .emailAddress(Strings.nullToEmpty(String.join(",", content.getToEmail())))
+                    .emailContent(content)
                     .exception(e).build();
         }
     }
