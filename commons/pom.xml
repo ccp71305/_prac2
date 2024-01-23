@@ -68,6 +68,17 @@
             <groupId>io.searchbox</groupId>
             <artifactId>jest</artifactId>
             <version>${io.searchbox.jest.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.google.code.gson</groupId>
+                    <artifactId>gson</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>2.10.1</version>
         </dependency>
         <dependency>
             <groupId>vc.inreach.aws</groupId>
