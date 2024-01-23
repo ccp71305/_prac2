@@ -4,6 +4,7 @@ import com.google.common.base.Strings;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.jdbc.SQL;
 
+import java.util.Collections;
 import java.util.List;
 
 @Slf4j
@@ -45,7 +46,12 @@ public class DatabaseUtils {
      * @return
      */
     public static <T> List<T> paginate(List<T> sourceList, int offSet, int limit) {
-        return sourceList.subList(offSet, offSet + limit);
+        if(sourceList == null || offSet > sourceList.size()) {
+            return Collections.emptyList();
+        }
+
+        int toIndex = offSet + limit > sourceList.size() ? sourceList.size() : offSet + limit;
+        return sourceList.subList(offSet, toIndex);
     }
 
 }
