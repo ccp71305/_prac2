@@ -51,7 +51,7 @@ Currently includes:
 20. Supports PartiSQL
 21. aws sdk (dynamodb)
 
-    ```
+```
 <!-- Add this dependency to your project pom.xml , you can exclude anything irrelavent-->
 <dependency>
   <groupId>com.inttra.mercury</groupId>
@@ -65,6 +65,7 @@ Currently includes:
 23. handlebars
 24. aws sdk (ses)
 
+```
 <!-- Add this dependency to your project pom.xml , you can exclude anything irrelavent-->
 <dependency>
   <groupId>com.inttra.mercury</groupId>
