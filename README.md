@@ -8,7 +8,7 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
-#### Note: All 3 libraries are built and published are seperate artifacts using the same process and will most like have same release version.   
+#### Note: All 3 libraries are built and published are seperate artifacts using the same process and will most like have same release version. You also need to be connected to INTTRA VPN to access these artifacts   
 
 # Supports.
 #### What is Supported - Mercury Services Commons
