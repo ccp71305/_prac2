@@ -1,0 +1,74 @@
+# Mercury Service Commons
+This repository will house the all the common sharable implementations of the ION project.
+
+refer the [Release page] (https://github.com/inttra/mercury-services-commons/releases) for the latest version
+
+Currently includes:
+1. Commons.
+2. Dynamodb Client.
+3. Email Sender.
+
+#### Note: All 3 libraries are built and published are seperate artifacts using the same process and will most like have same release version.   
+
+# Supports.
+#### What is Supported - Mercury Services Commons
+1. Inttra Server → DropWizard Server Application
+2. My Batis → For database connections.
+3. Jest Client → for Elastic Search connections.
+4. Datadog metrics → Metrics logging. (Custom Implementation)
+5. Jaxb IMPL → Handling XML in REST
+6. Guice -  Dependency Injection
+7. Lombak → needs to be added
+8. Jackson-dataformat-csv → Handling CSV
+9. Mockito - Testing framework
+10. Junit (5.*) 
+11. SL4J – Logging 
+12. Google Gauva - Google Helper 
+13. Apache-poi → Excel Impl
+14. RPS impl - Restricted party screening
+15. Validators (Bean, Email, Enum, Account) - Custom bean validation
+16 aws sdk (core, ssm, s3)
+
+```
+<!-- Add this dependency to your project pom.xml , you can exclude anything irrelavent-->
+<dependency>
+  <groupId>com.inttra.mercury</groupId>
+  <artifactId>commons</artifactId>
+  <version>${mercury.commons.version}</version>
+  <exclusions>
+    <exclusion>
+      <groupId>io.searchbox</groupId>
+      <artifactId>jest</artifactId>
+    </exclusion>
+  </exclusions>
+</dependency>
+```
+
+
+#### What is Supported - Mercury Services DynamoDB client
+18. Dynamo DB Maintainence (create, describe, update tables)
+19. Dynamo DB Read/Write operations
+20. Supports PartiSQL
+21. aws sdk (dynamodb)
+
+    ```
+<!-- Add this dependency to your project pom.xml , you can exclude anything irrelavent-->
+<dependency>
+  <groupId>com.inttra.mercury</groupId>
+  <artifactId>dynamo-client</artifactId>
+  <version>${mercury.dynamodbclient.version}</version>
+</dependency>
+```
+
+#### What is Supported - Mercury Services Email Sender
+22. SES email Support
+23. handlebars
+24. aws sdk (ses)
+
+<!-- Add this dependency to your project pom.xml , you can exclude anything irrelavent-->
+<dependency>
+  <groupId>com.inttra.mercury</groupId>
+  <artifactId>email-sender</artifactId>
+  <version>${mercury.emailsender.version}</version>
+</dependency>
+```
