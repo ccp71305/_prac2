@@ -117,6 +117,16 @@
             <artifactId>jaxb-runtime</artifactId>
             <version>4.0.4</version>
         </dependency>
+        <dependency>
+            <groupId>com.amazonaws</groupId>
+            <artifactId>aws-java-sdk-sqs</artifactId>
+            <version>${aws.java.sdk.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.amazonaws</groupId>
+            <artifactId>aws-java-sdk-sns</artifactId>
+            <version>${aws.java.sdk.version}</version>
+        </dependency>
     </dependencies>
     <build>
         <plugins>

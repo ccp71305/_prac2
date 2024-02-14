@@ -8,9 +8,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.LocalDateTime;
 import java.util.Objects;
 
 public final class JsonSupport {
@@ -29,8 +31,11 @@ public final class JsonSupport {
 	public static final String EMPTY_OBJ = "{}";
 
 	public static final void configureObjectMapper(ObjectMapper om) {
+		JavaTimeModule javaTimeModule = new JavaTimeModule();
+		// Default LocalDateTimeDeserializer does not respect @JsonFormat setting on the POJO, so registering the formatter is required here
+		javaTimeModule.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(DateConstants.DEFAULT_DATE_FORMATTER));
 		om.registerModule(new Jdk8Module());
-		om.registerModule(new JavaTimeModule());
+		om.registerModule(javaTimeModule);
 		om.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
 		om.configure(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE, false);
 		om.configure(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL, true);
@@ -101,6 +106,24 @@ public final class JsonSupport {
 
 		try {
 			return OBJECT_MAPPER.writeValueAsString(object);
+		} catch (JsonProcessingException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	/**
+	 * Serialize a given object to JSON pretty print.
+	 * @param object
+	 * @return
+	 */
+	public static String toJsonStringPretty(Object object) {
+
+		if (Objects.isNull(object)) {
+			return EMPTY_OBJ;
+		}
+
+		try {
+			return OBJECT_MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(object);
 		} catch (JsonProcessingException e) {
 			throw new RuntimeException(e);
 		}
