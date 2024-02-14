@@ -3,6 +3,7 @@ package com.inttra.mercury.cache.local;
 import com.codahale.metrics.Gauge;
 import com.codahale.metrics.Metric;
 import com.codahale.metrics.MetricSet;
+import com.inttra.mercury.cache.ServiceCache;
 
 import java.util.HashMap;
 import java.util.Map;
