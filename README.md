@@ -27,7 +27,10 @@ Currently includes:
 13. Apache-poi → Excel Impl
 14. RPS impl - Restricted party screening
 15. Validators (Bean, Email, Enum, Account) - Custom bean validation
-16 aws sdk (core, ssm, s3)
+16. aws sdk (core, ssm, s3, sns, sqs)
+17. cache-helper impl
+18. messaging-helper impl
+19. ConditionEvaluator
 
 ```
 <!-- Add this dependency to your project pom.xml , you can exclude anything irrelavent-->
