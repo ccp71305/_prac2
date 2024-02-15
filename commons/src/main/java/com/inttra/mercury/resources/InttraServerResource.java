@@ -4,6 +4,7 @@ import com.codahale.metrics.annotation.Timed;
 import com.google.inject.Singleton;
 import com.inttra.mercury.resources.util.AppVersion;
 
+import com.inttra.mercury.util.ResourceHelper;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -30,6 +31,12 @@ public class InttraServerResource {
     @GET
     @Path("/version")
     public Response getAppVersion() {
-        return Response.ok(new AppVersion(), MediaType.APPLICATION_JSON_TYPE).build();
+        try {
+            AppVersion appVersion = ResourceHelper.getJsonResource("appversion.json",AppVersion.class);
+            return Response.ok(appVersion, MediaType.APPLICATION_JSON_TYPE).build();
+        }
+        catch (Exception ex) {
+            return Response.ok(AppVersion.builder().build(), MediaType.APPLICATION_JSON_TYPE).build();
+        }
     }
 }

@@ -1,16 +1,22 @@
 package com.inttra.mercury.resources.util;
 
-import lombok.Value;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-@Value
+@NoArgsConstructor
+@AllArgsConstructor
+@Data
+@Builder
 public class AppVersion {
-    private final String branch="";
-    private final String commitId="";
-    private final String describe="";
-    private final String commitUserName="";
-    private final String commitUserEmail="";
-    private final String commitMessageFull="";
-    private final String commitTime="";
-    private final String buildTime="";
-    private final String buildVersion="";
+    private String branch;
+    private String commitId;
+    private String describe;
+    private String commitUserName;
+    private String commitUserEmail;
+    private String commitMessageFull;
+    private String commitTime;
+    private String buildTime;
+    private String buildVersion;
 }
