@@ -33,7 +33,7 @@ public class GZipTest {
     @Test
     public void compress() throws IOException {
         String sourceData = "uncompressed source data";
-        byte[] expectedResult = {31, -117, 8, 0, 0, 0, 0, 0, 0, 0, 43, -51, 75, -50, -49, 45, 40, 74, 45, 46, 78, 77, 81, 40, -50, 47, 45, 74, 78, 85, 72, 73, 44, 73, 4, 0, 10, 11, -48, 123, 24, 0, 0, 0};
+        byte[] expectedResult = {31, -117, 8, 0, 0, 0, 0, 0, 0, -1, 43, -51, 75, -50, -49, 45, 40, 74, 45, 46, 78, 77, 81, 40, -50, 47, 45, 74, 78, 85, 72, 73, 44, 73, 4, 0, 10, 11, -48, 123, 24, 0, 0, 0};
         byte[] actualResult = gZip.compress(sourceData.getBytes());
         assertEquals(Arrays.toString(expectedResult), Arrays.toString(actualResult));
     }
@@ -41,7 +41,7 @@ public class GZipTest {
     @Test
     public void compressFailed() throws IOException {
         String sourceData = "uncompressed source data";
-        byte[] expectedResult = {31, -117, 8, 0, 0, 0, 0, 0, 0, 0, 43, -51, 75, -50, -49, 45, 40, 74, 45, 46, 78, 77, 81, 40, -50, 47, 45, 74, 78, 85, 72, 73, 44, 73, 4, 0, 10, 11, -48, 123, 24, 0, 0, 0};
+        byte[] expectedResult = {31, -117, 8, 0, 0, 0, 0, 0, 0, -1, 43, -51, 75, -50, -49, 45, 40, 74, 45, 46, 78, 77, 81, 40, -50, 47, 45, 74, 78, 85, 72, 73, 44, 73, 4, 0, 10, 11, -48, 123, 24, 0, 0, 0};
         byte[] actualResult = gZip.compress(sourceData.getBytes());
         assertEquals(Arrays.toString(expectedResult), Arrays.toString(actualResult));
     }

@@ -3,8 +3,6 @@ package com.inttra.mercury.dynamo.converter;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.inttra.mercury.dynamo.util.DynamoSupportException;
-import mockit.Expectations;
-import mockit.Mocked;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -16,6 +14,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class OffsetDateTimeTypeConverterTest {
 
@@ -62,25 +62,23 @@ public class OffsetDateTimeTypeConverterTest {
     }
 
     @Test
-    public void deserializePassed(@Mocked JsonParser jsonParser,
-                                  @Mocked DeserializationContext deserializationContext) throws IOException {
+    public void deserializePassed() throws IOException {
+        JsonParser jsonParser = mock(JsonParser.class);
+        DeserializationContext deserializationContext = mock(DeserializationContext.class);
+
         String value = "2020-01-02T03:04:05.0000001Z";
         OffsetDateTime expectedOffsetDateTime = OffsetDateTime.of(2020, 1, 2, 3, 4, 5, 100, ZoneOffset.UTC);
-        new Expectations() {{
-            jsonParser.getText();
-            result = value;
-        }};
+        when(jsonParser.getText()).thenReturn(value);
         assertEquals(expectedOffsetDateTime, offsetDateTimeTypeConverter.deserialize(jsonParser, deserializationContext));
     }
 
     @Test
-    public void deserializeFailed(@Mocked JsonParser jsonParser,
-                                  @Mocked DeserializationContext deserializationContext) throws IOException {
+    public void deserializeFailed() throws IOException {
         String error = "mocked error";
-        new Expectations() {{
-            jsonParser.getText();
-            result = new IOException(error);
-        }};
+        JsonParser jsonParser = mock(JsonParser.class);
+        DeserializationContext deserializationContext = mock(DeserializationContext.class);
+
+        when(jsonParser.getText()).thenThrow(new IOException(error));
         try {
             offsetDateTimeTypeConverter.deserialize(jsonParser, deserializationContext);
             fail("Should have thrown an exception");

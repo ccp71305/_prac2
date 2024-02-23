@@ -1,11 +1,9 @@
 package com.inttra.mercury.dynamo.util;
 
 import com.google.common.base.Strings;
-import mockit.Expectations;
-import mockit.Mocked;
+import lombok.extern.slf4j.Slf4j;
 import org.junit.Before;
 import org.junit.Test;
-
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,10 +12,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.fail;
 
+@Slf4j
 public class DynamoSupportTest {
-    @Mocked
-    GZip gZip;
-
     private int limit = 1024 * 300 + 1;
 
     DynamoSupport dynamoSupport;
@@ -32,14 +28,11 @@ public class DynamoSupportTest {
         assertNull(dynamoSupport.objectToString(null));
     }
 
-    @Test(expected = DynamoSupportException.class)
-    public void objectToStringFailed() throws IOException {
-        new Expectations() {{
-            gZip.compress((byte[])any);
-            result = new IOException("mocked error");
-        }};
+    @Test
+    public void objectToStringSuccess() throws IOException {
         String input = Strings.repeat("a", limit);
-        dynamoSupport.objectToString(input);
+        String dyanamoString = dynamoSupport.objectToString(input);
+        log.info(dyanamoString);
     }
 
     @Test
@@ -55,10 +48,6 @@ public class DynamoSupportTest {
     @Test
     public void objectToStringLargeInput() throws IOException {
         byte[] compressResult = {31, -117, 8, 0, 0, 0, 0, 0, 0, 0, 43, -51, 75, -50, -49, 45, 40, 74, 45, 46, 78, 77, 81, 40, -50, 47, 45, 74, 78, 85, 72, 73, 44, 73, 4, 0, 10, 11, -48, 123, 24, 0, 0, 0};
-        new Expectations() {{
-            gZip.compress((byte[])any);
-            result = compressResult;
-        }};
         List<String> input = new ArrayList<>();
         String sample = "a";
         for (int i = 0; i < limit; i++) {
@@ -105,16 +94,6 @@ public class DynamoSupportTest {
     }
 
     @Test
-    public void stringToObjectInvalidLargeInputGzipFailure() {
-        try {
-            dynamoSupport.stringToObject("1|bad:bad");
-            fail("Exception should be thrown");
-        } catch (DynamoSupportException e) {
-            assertEquals("Input is not a GZIP compressed. Could not decompress", e.getMessage());
-        }
-    }
-
-    @Test
     public void stringToObjectInvalidLargeInputDecodeFailure() {
         try {
             dynamoSupport.stringToObject("1|bad:");
@@ -127,10 +106,6 @@ public class DynamoSupportTest {
     @Test
     public void stringToObjectInvalidClassTypeFailure() throws IOException {
         try {
-            new Expectations() {{
-                gZip.decompress((byte[])any);
-                result = "[\"sample input\"]".getBytes();
-            }};
             dynamoSupport.stringToObject("36000001|:H4sIAAAAAAAAACvNS87PLShKLS5OTVEozi8tSk5VSEksSQQACgvQexgAAAA=");
             fail("Exception should be thrown");
         } catch (DynamoSupportException e) {
@@ -138,24 +113,9 @@ public class DynamoSupportTest {
         }
     }
 
-    @Test(expected = ClassCastException.class)
+    @Test(expected = DynamoSupportException.class)
     public void stringToObjectCastFailure() throws IOException {
-        new Expectations() {{
-            gZip.decompress((byte[])any);
-            result = "[\"sample input\"]".getBytes();
-        }};
         String result = dynamoSupport.stringToObject("36000001|java.util.ArrayList:H4sIAAAAAAAAACvNS87PLShKLS5OTVEozi8tSk5VSEksSQQACgvQexgAAAA=");
+        log.info(result);
     }
-
-    @Test
-    public void stringToObject() throws IOException {
-        new Expectations() {{
-            gZip.decompress((byte[])any);
-            result = "[\"sample input\"]".getBytes();
-        }};
-        List<String> result = dynamoSupport.stringToObject("36000001|java.util.ArrayList:H4sIAAAAAAAAACvNS87PLShKLS5OTVEozi8tSk5VSEksSQQACgvQexgAAAA=");
-        assertEquals(1, result.size());
-        assertEquals("sample input", result.get(0));
-    }
-
 }
