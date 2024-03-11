@@ -22,25 +22,32 @@ public class ConditionEvaluator {
      * @param conditionList
      * @param conditionOperator
      * @param sourceValueMap -> Map of values, Key for the map is TargetType_ValueType
+     * @param mandateContextCode -> mandate if conextcode condition has to be provided.
      * @return
      */
-    public static boolean evaluateConditions(List<Condition> conditionList, ConditionOperator conditionOperator, Map<String, Object> sourceValueMap) {
+    public static boolean evaluateConditions(List<Condition> conditionList, ConditionOperator conditionOperator, Map<String, Object> sourceValueMap, boolean mandateContextCode) {
+
+        boolean subscriptionStatus = true;
+        boolean contextStatus = false;
+
+        /**
+         * default context status, is used to define the context condition value when no context code is present.
+         * mandateContextCodes == true -> it is mandatory to provide context code and context status is false if not present.
+         * mandateContextCodes == false -> context code is optional and will evaluate if present, else the context status is true.
+         */
+        boolean default_ContextStatus = mandateContextCode ? false : true;
+
+        // check for Contextcode.
+        Optional<Condition> contextCodeCondition =  (conditionList == null || conditionList.isEmpty()) ? Optional.empty() : conditionList.stream()
+                .filter(c -> c.getTargetType().name().equalsIgnoreCase(TARGET_TYPE_CONTEXT_CODE_NAME)).findFirst();
+
+        contextStatus = contextCodeCondition.isPresent() ? evaluateCondition(contextCodeCondition.get(), sourceValueMap) : default_ContextStatus;
+        log.debug(String.format("CONTEXT_CODE Status --> %s", contextStatus));
 
         // If no condition exists , then its defaulted to true.
         if (conditionList == null || conditionList.isEmpty()) {
             return true;
         }
-
-        boolean subscriptionStatus = false;
-
-        // check for Contextcode.
-        Optional<Condition> contextCodeCondition = conditionList.stream()
-                .filter(c -> c.getTargetType().name().equalsIgnoreCase(TARGET_TYPE_CONTEXT_CODE_NAME)).findFirst();
-
-        // if Context code is a must: Else the logic fails
-        boolean contextStatus = contextCodeCondition.isPresent() ? evaluateCondition(contextCodeCondition.get(), sourceValueMap) : false;
-        log.debug(String.format("CONTEXT_CODE Status --> %s", contextStatus));
-
 
         if (contextStatus) {
             List<Condition> conditionsExceptContext = conditionList.stream().filter(c -> !c.getTargetType().name().equalsIgnoreCase(TARGET_TYPE_CONTEXT_CODE_NAME))
