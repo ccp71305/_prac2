@@ -17,14 +17,26 @@ public class ConditionEvaluator {
 
     private static final String TARGET_TYPE_CONTEXT_CODE_NAME = "CONTEXT_CODE";
 
+
     /**
-     * Evaluate Conditions,
+     *
      * @param conditionList
      * @param conditionOperator
      * @param sourceValueMap -> Map of values, Key for the map is TargetType_ValueType
-     * @param mandateContextCode -> mandate if conextcode condition has to be provided.
      * @return
      */
+    public static boolean evaluateConditions(List<Condition> conditionList, ConditionOperator conditionOperator, Map<String, Object> sourceValueMap) {
+        return evaluateConditions(conditionList, conditionOperator, sourceValueMap, false);
+    }
+
+        /**
+         * Evaluate Conditions,
+         * @param conditionList
+         * @param conditionOperator
+         * @param sourceValueMap -> Map of values, Key for the map is TargetType_ValueType
+         * @param mandateContextCode -> mandate if conextcode condition has to be provided.
+         * @return
+         */
     public static boolean evaluateConditions(List<Condition> conditionList, ConditionOperator conditionOperator, Map<String, Object> sourceValueMap, boolean mandateContextCode) {
 
         boolean subscriptionStatus = true;
@@ -43,11 +55,6 @@ public class ConditionEvaluator {
 
         contextStatus = contextCodeCondition.isPresent() ? evaluateCondition(contextCodeCondition.get(), sourceValueMap) : default_ContextStatus;
         log.debug(String.format("CONTEXT_CODE Status --> %s", contextStatus));
-
-        // If no condition exists , then its defaulted to true.
-        if (conditionList == null || conditionList.isEmpty()) {
-            return true;
-        }
 
         if (contextStatus) {
             List<Condition> conditionsExceptContext = conditionList.stream().filter(c -> !c.getTargetType().name().equalsIgnoreCase(TARGET_TYPE_CONTEXT_CODE_NAME))
