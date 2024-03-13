@@ -187,7 +187,7 @@
                 <version>${maven-shade-plugin.version}</version>
                 <configuration>
                     <finalName>commons-${project.version}</finalName>
-                    <createDependencyReducedPom>false</createDependencyReducedPom>
+                    <createDependencyReducedPom>true</createDependencyReducedPom>
                     <filters>
                         <filter>
                             <artifact>*:*</artifact>

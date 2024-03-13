@@ -11,12 +11,6 @@
     <module>email-sender</module>
     <module>metrics-datadog-parent</module>
   </modules>
-  <repositories>
-    <repository>
-      <id>local-repo</id>
-      <url>file://${project.basedir}/../local-repo</url>
-    </repository>
-  </repositories>
   <properties>
     <dependency.version>1.R.01.001</dependency.version>
     <maven-surefire-plugin.version>3.1.2</maven-surefire-plugin.version>
@@ -42,7 +36,7 @@
     <jknack.handlebars.version>4.3.1</jknack.handlebars.version>
     <mysql.connector.version>8.0.16</mysql.connector.version>
     <mybatis.version>3.5.13</mybatis.version>
-    <mybatis.guice.version>inttra.3.19-SNAPSHOT</mybatis.guice.version>
+    <mybatis.guice.version>4.0.0</mybatis.guice.version>
     <io.searchbox.jest.version>5.3.3</io.searchbox.jest.version>
     <assertj.core.version>3.8.0</assertj.core.version>
     <jknack.handlebars.version>4.3.1</jknack.handlebars.version>
