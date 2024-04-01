@@ -1,8 +1,10 @@
 package com.inttra.mercury.rps.model;
 
 
+import lombok.Generated;
 import lombok.Getter;
 
+@Generated
 public enum ContactType {
     AC("ALERT"),
     IC("Information"),

@@ -234,6 +234,18 @@
                     <release>${maven.compiler.release}</release>
                 </configuration>
             </plugin>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.plugin.version}</version>
+                <configuration>
+                    <excludes>
+                        <exclude>com/inttra/mercury/dropwizard-metrics-datadog/*</exclude>
+                        <exclude>com/inttra/metrics/datadog/**</exclude>
+                        <exclude>io/dropwizard/metrics/common/*</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

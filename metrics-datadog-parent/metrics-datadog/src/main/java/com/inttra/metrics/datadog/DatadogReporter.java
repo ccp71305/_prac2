@@ -15,6 +15,7 @@ import com.inttra.metrics.datadog.model.DatadogGauge;
 import com.inttra.metrics.datadog.transport.HttpTransport;
 import com.inttra.metrics.datadog.transport.Transport;
 import com.inttra.metrics.datadog.transport.UdpTransport;
+import lombok.Generated;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -240,6 +241,7 @@ public class DatadogReporter extends ScheduledReporter {
     }
   }
 
+  @Generated
   public static enum Expansion {
     COUNT("count"),
     RATE_MEAN("meanRate"),

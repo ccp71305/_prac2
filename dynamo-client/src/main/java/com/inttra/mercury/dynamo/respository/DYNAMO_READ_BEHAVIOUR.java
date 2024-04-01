@@ -1,5 +1,8 @@
 package com.inttra.mercury.dynamo.respository;
 
+import lombok.Generated;
+
+@Generated
 public enum DYNAMO_READ_BEHAVIOUR {
     CONSISTENT(true),
     NOT_CONSISTENT(false);

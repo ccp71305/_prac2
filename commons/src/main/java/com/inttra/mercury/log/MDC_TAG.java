@@ -1,5 +1,8 @@
 package com.inttra.mercury.log;
 
+import lombok.Generated;
+
+@Generated
 public enum MDC_TAG {
     ID("ID"),
     USER("USER"),

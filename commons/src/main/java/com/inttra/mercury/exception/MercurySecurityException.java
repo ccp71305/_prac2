@@ -1,6 +1,7 @@
 package com.inttra.mercury.exception;
 
 import com.google.common.collect.ImmutableMap;
+import lombok.Generated;
 
 import java.util.UUID;
 
@@ -10,6 +11,7 @@ import java.util.UUID;
  */
 public class MercurySecurityException extends MercuryUuidException {
 
+    @Generated
     public static enum MER_SEC_EX {
 
         //generic bad request

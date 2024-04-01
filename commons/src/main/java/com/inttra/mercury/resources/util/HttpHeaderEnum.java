@@ -1,9 +1,12 @@
 package com.inttra.mercury.resources.util;
 
+import lombok.Generated;
+
 /**
  * enum holding http headers
  *
  */
+@Generated
 public enum HttpHeaderEnum {
 
     X_APP_AUTHORIZATION("x-App-Authorization"),

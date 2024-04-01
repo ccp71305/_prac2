@@ -1,6 +1,7 @@
 package com.inttra.mercury.email.module;
 
 import com.google.common.base.Strings;
+import lombok.Generated;
 import lombok.Getter;
 
 import java.util.Arrays;
@@ -20,6 +21,7 @@ import static com.inttra.mercury.email.constants.EmailContants.TYPE_PDF;
 import static com.inttra.mercury.email.constants.EmailContants.TYPE_XLSX;
 import static com.inttra.mercury.email.constants.EmailContants.TYPE_ZIP;
 
+@Generated
 public enum EmailAttachmentType {
 
     TXT(TEXT_PLAIN, ATTACHMENT_TXT),

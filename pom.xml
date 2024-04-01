@@ -41,6 +41,7 @@
     <assertj.core.version>3.8.0</assertj.core.version>
     <jknack.handlebars.version>4.3.1</jknack.handlebars.version>
     <apache.poi.version>5.2.3</apache.poi.version>
+    <jacoco.plugin.version>0.8.11</jacoco.plugin.version>
   </properties>
   <dependencies>
     <dependency>
@@ -181,4 +182,49 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+  <profiles>
+    <profile>
+      <id>sonar</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.jacoco</groupId>
+            <artifactId>jacoco-maven-plugin</artifactId>
+            <version>${jacoco.plugin.version}</version>
+            <executions>
+              <execution>
+                <id>prepare-agent</id>
+                <goals>
+                  <goal>prepare-agent</goal>
+                </goals>
+                <configuration>
+                  <destFile>${project.build.directory}/jacoco-ut.exec</destFile>
+                </configuration>
+              </execution>
+              <execution>
+                <id>generate-report</id>
+                <phase>test</phase>
+                <goals>
+                  <goal>report</goal>
+                </goals>
+                <configuration>
+                  <dataFile>${project.build.directory}/jacoco-ut.exec</dataFile>
+                </configuration>
+              </execution>
+              <execution>
+                <id>report-aggregate</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>report-aggregate</goal>
+                </goals>
+                <configuration>
+                  <includeCurrentProject>true</includeCurrentProject>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

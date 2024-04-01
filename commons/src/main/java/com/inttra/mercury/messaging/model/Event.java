@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
 import com.inttra.mercury.util.DateConstants;
 import com.inttra.mercury.util.JsonSupport;
 import lombok.Data;
+import lombok.Generated;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -84,6 +85,7 @@ public final class Event implements WorkflowAware {
         return DateConstants.DEFAULT_DATE_FORMATTER.format(getEndTimestamp());
     }
 
+    @Generated
     public enum SubType {
         START_WORKFLOW("startWorkflow"),
         CLOSE_WORKFLOW("closeWorkflow");
