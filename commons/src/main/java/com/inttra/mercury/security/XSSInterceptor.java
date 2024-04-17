@@ -1,5 +1,7 @@
 package com.inttra.mercury.security;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.inttra.mercury.util.JsonSupport;
 import lombok.extern.slf4j.Slf4j;
 
 import jakarta.annotation.Priority;
@@ -33,10 +35,35 @@ public class XSSInterceptor implements ReaderInterceptor {
                     if(XSSUtils.matchedXSSPattern(requestBody)) {
                         throw new IllegalArgumentException("XSS Pattern Matched in payload. Please check the request");
                     }
+                    validateForHTMLTags(requestBody);
                     readerInterceptorContext.setInputStream(new ByteArrayInputStream(inputByteArr));
                 }
             }
         }
         return  readerInterceptorContext.proceed();
+    }
+
+    private void validateForHTMLTags(String requestBody)  {
+        try {
+            validateJsonNode(JsonSupport.OBJECT_MAPPER.readTree(requestBody));
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Error while parsing json : " +  e.getMessage(), e);
+        }
+
+    }
+
+    private void validateJsonNode(JsonNode jsonNode) {
+        if (jsonNode.isObject()) {
+            jsonNode.fields().forEachRemaining(entry -> {
+                validateJsonNode(entry.getValue());
+            });
+        } else if (jsonNode.isArray()) {
+            jsonNode.elements().forEachRemaining(this::validateJsonNode);
+        } else {
+            // It's a leaf node
+            if(XSSUtils.hasHTMLTags(jsonNode.asText())) {
+                throw new IllegalArgumentException("XSS Pattern Matched in payload. Found HTML tag : " + jsonNode.asText());
+            }
+        }
     }
 }

@@ -1,7 +1,10 @@
 package com.inttra.mercury.security;
 
+import com.inttra.mercury.util.ResourceHelper;
 import org.junit.Assert;
 import org.junit.Test;
+
+import java.io.IOException;
 
 public class XSSUtilsTest {
 
@@ -39,5 +42,26 @@ public class XSSUtilsTest {
                 "}";
 
         Assert.assertTrue(XSSUtils.matchedXSSPattern(request));
+    }
+
+    @Test
+    public void validateForHTML() {
+        Assert.assertTrue(XSSUtils.hasHTMLTags("<p>5 is \n &lt; \t6.</p>"));
+        Assert.assertFalse(XSSUtils.hasHTMLTags("\n This is my \r name  \t"));
+        Assert.assertFalse(XSSUtils.hasHTMLTags("Ampersand &"));
+        Assert.assertFalse(XSSUtils.hasHTMLTags("Less than sign <"));
+        Assert.assertFalse(XSSUtils.hasHTMLTags("Greater than Sign >"));
+        Assert.assertTrue(XSSUtils.hasHTMLTags("<br/>"));
+        Assert.assertFalse(XSSUtils.hasHTMLTags(""));
+        Assert.assertFalse(XSSUtils.hasHTMLTags(null));
+    }
+
+    @Test
+    public void testForSpecialCharacters() throws IOException {
+        String specialCharacters = ResourceHelper.getResourceAsString("testfiles/special_characters");
+        specialCharacters.lines().forEach(sc -> {
+            System.out.println("Special Character: " + sc);
+            Assert.assertFalse(XSSUtils.hasHTMLTags(sc));
+        });
     }
 }
