@@ -46,6 +46,17 @@ public class Subscription {
     }
 
     @JsonIgnore
+    public List<Action> getEDIAndSQSActions(){
+        return actions.stream()
+                .filter(action -> (action.getActionType().equals(ActionType.EDI) ||action.getActionType().equals(ActionType.EDI_WEBHOOK) ||action.getActionType().equals(ActionType.SQS)))
+                .collect(Collectors.toList());
+    }
+
+    public List<Action> getEmailActions(){
+        return getFilteredAction(ActionType.EMAIL);
+    }
+
+    @JsonIgnore
     public List<Action> getErrorEmailActions(){
         return getFilteredAction(ActionType.ERROR_EMAIL);
     }

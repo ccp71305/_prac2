@@ -15,7 +15,7 @@ public class ConditionEvaluator {
     // Condition Type _ Condition Value
     public static final String SOURCE_VALUES_KEY_FORMAT = "%s_%s";
 
-    private static final String TARGET_TYPE_CONTEXT_CODE_NAME = "CONTEXT_CODE";
+    public static final String TARGET_TYPE_CONTEXT_CODE_NAME = "CONTEXT_CODE";
 
 
     /**
