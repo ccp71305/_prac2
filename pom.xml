@@ -40,7 +40,7 @@
     <io.searchbox.jest.version>5.3.3</io.searchbox.jest.version>
     <assertj.core.version>3.8.0</assertj.core.version>
     <jknack.handlebars.version>4.3.1</jknack.handlebars.version>
-    <apache.poi.version>5.2.3</apache.poi.version>
+    <apache.poi.version>5.2.5</apache.poi.version>
     <jacoco.plugin.version>0.8.11</jacoco.plugin.version>
   </properties>
   <dependencies>
