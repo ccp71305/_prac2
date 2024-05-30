@@ -10,7 +10,7 @@
     <module>dynamo-client</module>
     <module>email-sender</module>
     <module>metrics-datadog-parent</module>
-    <module>Utils/local-dynamodb</module>
+    <module>utils/local-dynamodb</module>
   </modules>
   <properties>
     <dependency.version>1.R.01.002</dependency.version>
