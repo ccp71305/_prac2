@@ -45,23 +45,26 @@ public class XSSUtilsTest {
     }
 
     @Test
-    public void validateForHTML() {
+    public void validateForHTMLWithNewLineCharacter() {
         Assert.assertTrue(XSSUtils.hasHTMLTags("<p>5 is \n &lt; \t6.</p>"));
         Assert.assertFalse(XSSUtils.hasHTMLTags("\n This is my \r name  \t"));
-        Assert.assertFalse(XSSUtils.hasHTMLTags("Ampersand &"));
-        Assert.assertFalse(XSSUtils.hasHTMLTags("Less than sign <"));
-        Assert.assertFalse(XSSUtils.hasHTMLTags("Greater than Sign >"));
-        Assert.assertTrue(XSSUtils.hasHTMLTags("<br/>"));
-        Assert.assertFalse(XSSUtils.hasHTMLTags(""));
-        Assert.assertFalse(XSSUtils.hasHTMLTags(null));
     }
 
     @Test
-    public void testForSpecialCharacters() throws IOException {
-        String specialCharacters = ResourceHelper.getResourceAsString("testfiles/special_characters");
+    public void testForXSSAllowedValuesForHTMLValidation() throws IOException {
+        String specialCharacters = ResourceHelper.getResourceAsString("xss/allowedtext.txt");
         specialCharacters.lines().forEach(sc -> {
-            System.out.println("Special Character: " + sc);
+            System.out.println("allowed text : " + sc);
             Assert.assertFalse(XSSUtils.hasHTMLTags(sc));
+        });
+    }
+
+    @Test
+    public void testForXSSBlockedValuesForHTMLValidation() throws IOException {
+        String specialCharacters = ResourceHelper.getResourceAsString("xss/blockedtext.txt");
+        specialCharacters.lines().forEach(sc -> {
+            System.out.println("blocked text: " + sc);
+            Assert.assertTrue(XSSUtils.hasHTMLTags(sc));
         });
     }
 }

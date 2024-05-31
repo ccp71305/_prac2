@@ -11,6 +11,7 @@
     <module>email-sender</module>
     <module>metrics-datadog-parent</module>
     <module>utils/local-dynamodb</module>
+    <module>utils/local-elasticsearch</module>
   </modules>
   <properties>
     <dependency.version>1.R.01.002</dependency.version>
@@ -28,6 +29,7 @@
     <dropwizard.metrics.version>4.0.1</dropwizard.metrics.version>
     <jackson-dataformat-csv>2.16.2</jackson-dataformat-csv>
     <jackson-datatype-joda>2.16.2</jackson-datatype-joda>
+    <jackson-dataformat-jsr310>2.16.2</jackson-dataformat-jsr310>
     <mockito.version>5.10.0</mockito.version>
     <junit.version>4.13.2</junit.version>
     <slf4j.version>2.0.7</slf4j.version>

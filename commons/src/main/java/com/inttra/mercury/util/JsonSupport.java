@@ -8,7 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
+import com.inttra.mercury.converter.MultiFormatLocalDateTimeDeserializer;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -33,13 +33,14 @@ public final class JsonSupport {
 	public static final void configureObjectMapper(ObjectMapper om) {
 		JavaTimeModule javaTimeModule = new JavaTimeModule();
 		// Default LocalDateTimeDeserializer does not respect @JsonFormat setting on the POJO, so registering the formatter is required here
-		javaTimeModule.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(DateConstants.DEFAULT_DATE_FORMATTER));
+		javaTimeModule.addDeserializer(LocalDateTime.class, new MultiFormatLocalDateTimeDeserializer());
 		om.registerModule(new Jdk8Module());
 		om.registerModule(javaTimeModule);
 		om.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
 		om.configure(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE, false);
 		om.configure(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL, true);
 		om.setSerializationInclusion(Include.NON_NULL);
+		om.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 	}
 
 	public static final void configureS3ArchiveObjectMapper(ObjectMapper om) {
@@ -49,6 +50,8 @@ public final class JsonSupport {
 				.setSerializationInclusion(Include.NON_NULL)
 				.setSerializationInclusion(Include.NON_DEFAULT)
 				.setSerializationInclusion(Include.NON_EMPTY);
+		om.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
 	}
 	
 	public static final String toJson(Object o) {

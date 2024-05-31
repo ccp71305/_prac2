@@ -216,3 +216,18 @@ P
 ü
 ý
 þ
+<
+>
+<as
+Ampersand &
+Less than sign <
+Greater than Sign >
+
+<h1>
+<abc></abc>
+<abc>
+<abc&>
+</abc&>
+<a>
+&nbsp;
+&

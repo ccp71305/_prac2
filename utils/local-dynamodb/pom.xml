@@ -117,7 +117,7 @@
                 <version>${maven-shade-plugin.version}</version>
                 <configuration>
                     <finalName>local-dynamodb-${project.version}</finalName>
-                    <createDependencyReducedPom>true</createDependencyReducedPom>
+                    <createDependencyReducedPom>false</createDependencyReducedPom>
                     <filters>
                         <filter>
                             <artifact>*:*</artifact>

@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 public class XSSUtils {
 
     private static final List<Pattern> XSS_REGEX_PATTERNS = buildXSSRegexPatterns();
-    private static Cleaner HTML_CLEANER = new Cleaner(Safelist.none());
+    private static Cleaner HTML_CLEANER = new Cleaner(Safelist.relaxed());
 
     private static List<Pattern> buildXSSRegexPatterns() {
         return Arrays.asList(
@@ -60,13 +60,7 @@ public class XSSUtils {
         if(Strings.isNullOrEmpty(value)){
             return false;
         }
-        String tempValue =  value.replaceAll("[\\n\\t\\r ]", ""); // remove new line,  tab and  space characters.
-        try {
-            return !tempValue.equalsIgnoreCase(HTML_CLEANER.clean(Jsoup.parse(tempValue)).text());
-        }
-        catch (Exception ex) {
-            log.error("Error while cleaning value. ", ex);
-            return false;
-        }
+        String tempValue =  value.replaceAll("[\\n\\t\\r ]", "").replace("&", ""); // remove new line,  tab and  space characters.
+        return  tempValue.contains("<") && HTML_CLEANER.isValidBodyHtml(tempValue);
     }
 }

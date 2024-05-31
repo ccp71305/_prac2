@@ -31,7 +31,7 @@ public class LocalDynamoDBServer {
         dynamoDBProxyServer.start();
     }
 
-    public static int getAvailablePort() {
+    private static int getAvailablePort() {
         try (final ServerSocket serverSocket = new ServerSocket(0)) {
             return serverSocket.getLocalPort();
         }
