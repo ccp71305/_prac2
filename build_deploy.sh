@@ -1,7 +1,3 @@
-$M2_HOME/bin/mvn verify package -pl metrics-datadog-parent/dropwizard-metrics-datadog -am;
-if [[ $PUBLISH == true ]]; then
-  $M2_HOME/bin/mvn deploy:deploy-file -DpomFile=./metrics-datadog-parent/dropwizard-metrics-datadog/flattened_pom.xml -Dfile=metrics-datadog-parent/dropwizard-metrics-datadog/target/dropwizard-metrics-datadog-4.0.1.jar -DrepositoryId=inttra-maven -Durl=https://ci.inttra.com/maven2;
-fi
 $M2_HOME/bin/mvn verify package -pl commons -am;
 if [[ $PUBLISH == true ]]; then
   $M2_HOME/bin/mvn deploy:deploy-file -DpomFile=./commons/flattened_pom.xml -Dfile=commons/target/commons-${release}.jar -DrepositoryId=inttra-maven -Durl=https://ci.inttra.com/maven2;

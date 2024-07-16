@@ -1,6 +1,5 @@
 package com.inttra.mercury.utils.localelasticsearch;
 
-import jakarta.validation.constraints.NotEmpty;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -15,7 +14,6 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class LocalElasticSearchServer {
 
-    @NotEmpty
     private  String version;
 
     @Getter
@@ -24,13 +22,12 @@ public class LocalElasticSearchServer {
     @Getter
     private int transportTcpPort;
 
-    @NotEmpty
     private String clusterName;
 
     private EmbeddedElastic embeddedElasticServer;
 
     @Builder
-    public LocalElasticSearchServer(@NotEmpty  String version, int httpPort, int transportTcpPort, @NotEmpty String clusterName) {
+    public LocalElasticSearchServer(String version, int httpPort, int transportTcpPort, String clusterName) {
         this.version = version;
         this.httpPort  = httpPort > 0 ? httpPort : getAvailablePort();
         this.transportTcpPort = transportTcpPort > 0 ? transportTcpPort : getAvailablePort();
