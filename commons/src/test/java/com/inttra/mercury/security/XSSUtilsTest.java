@@ -5,6 +5,7 @@ import org.junit.Assert;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.util.ArrayList;
 
 public class XSSUtilsTest {
 
@@ -46,25 +47,99 @@ public class XSSUtilsTest {
 
     @Test
     public void validateForHTMLWithNewLineCharacter() {
-        Assert.assertTrue(XSSUtils.hasHTMLTags("<p>5 is \n &lt; \t6.</p>"));
-        Assert.assertFalse(XSSUtils.hasHTMLTags("\n This is my \r name  \t"));
+        String stringWithHtml = XSSUtils.checkAndReplaceHTMLTagsAndPatterns("<a>Sample Text");
+        Assert.assertEquals(stringWithHtml, ">Sample Text");
+        Assert.assertNotEquals(stringWithHtml, "<p>Sample Text");
     }
 
     @Test
     public void testForXSSAllowedValuesForHTMLValidation() throws IOException {
-        String specialCharacters = ResourceHelper.getResourceAsString("xss/allowedtext.txt");
-        specialCharacters.lines().forEach(sc -> {
-            System.out.println("allowed text : " + sc);
-            Assert.assertFalse(XSSUtils.hasHTMLTags(sc));
-        });
+        ArrayList<String> allowedTxtAsList = getResource("xss/allowedtext.txt");
+        ArrayList<String> allowedTxtAsListAfterClean = new ArrayList<>();
+        for (String ac : allowedTxtAsList) {
+            allowedTxtAsListAfterClean.add(XSSUtils.checkAndReplaceHTMLTagsAndPatterns(ac));
+        }
+        Assert.assertEquals(allowedTxtAsListAfterClean.toString(), allowedTxtAsList.toString());
     }
 
     @Test
     public void testForXSSBlockedValuesForHTMLValidation() throws IOException {
-        String specialCharacters = ResourceHelper.getResourceAsString("xss/blockedtext.txt");
+        ArrayList<String> blockedTxtAsList = getResource("xss/blockedtext.txt");
+        ArrayList<String> blockedAfterTxtAsList = getResource("xss/blockedaftertext.txt");
+        ArrayList<String> blockedTxtAsListAfterClean = new ArrayList<>();
+        for (String bt : blockedTxtAsList) {
+            blockedTxtAsListAfterClean.add(XSSUtils.checkAndReplaceHTMLTagsAndPatterns(bt));
+        }
+        Assert.assertEquals(blockedAfterTxtAsList.toString(), blockedTxtAsListAfterClean.toString());
+
+    }
+
+    @Test
+    public void validateForPattren() {
+        String request = "{\n" +
+                "    \"firstName\": \"First Name<script alert('firstnameTest'); ></script>\",\n" +
+                "    \"surName\": \"Betaeval(text)\",\n" +
+                "    \"middleName\": \"Test<script src= \"jdjds.js\">\",\n" +
+                "    \"companyId\": 1000,\n" +
+                "    \"loginName\": \"src=\"<?[test$&//=_}\"rapid7BetaTes35t@e2open.com\",\n" +
+                "    \"primaryPhone\": \"99999999\",\n" +
+                "    \"emailAddress\": \"sandeep.gonthkar@e2open.com\",\n" +
+                "    \"roles\": [\n" +
+                "        \"NETWORK_USER\"\n" +
+                "    ]\n" +
+                "}";
+        String requestAfterPattrenCheck = "{\n" +
+                "    \"firstName\": \"First Name\",\n" +
+                "    \"surName\": \"Beta\",\n" +
+                "    \"middleName\": \"Test\",\n" +
+                "    \"companyId\": 1000,\n" +
+                "    \"loginName\": \"rapid7BetaTes35t@e2open.com\",\n" +
+                "    \"primaryPhone\": \"99999999\",\n" +
+                "    \"emailAddress\": \"sandeep.gonthkar@e2open.com\",\n" +
+                "    \"roles\": [\n" +
+                "        \"NETWORK_USER\"\n" +
+                "    ]\n" +
+                "}";
+
+        Assert.assertEquals(XSSUtils.checkAndReplaceXSSPatterns(request), requestAfterPattrenCheck);
+    }
+
+    @Test
+    public void validateForpattrenExp2() {
+        String request = "{\n" +
+                "    \"firstName\": \"First Name javascript:hello\",\n" +
+                "    \"surName\": \"Beta\",\n" +
+                "    \"middleName\": \"Test\",\n" +
+                "    \"companyId\": 1000,\n" +
+                "    \"loginName\": \"javascript:rapid7BetaTes35t@e2open.com\",\n" +
+                "    \"primaryPhone\": \"99999999\",\n" +
+                "    \"emailAddress\": \"sandeep.gonthkar@e2open.com\",\n" +
+                "    \"roles\": [\n" +
+                "        \"NETWORK_USER\"\n" +
+                "    ]\n" +
+                "}";
+        String requestAfterclean = "{\n" +
+                "    \"firstName\": \"First Name hello\",\n" +
+                "    \"surName\": \"Beta\",\n" +
+                "    \"middleName\": \"Test\",\n" +
+                "    \"companyId\": 1000,\n" +
+                "    \"loginName\": \"rapid7BetaTes35t@e2open.com\",\n" +
+                "    \"primaryPhone\": \"99999999\",\n" +
+                "    \"emailAddress\": \"sandeep.gonthkar@e2open.com\",\n" +
+                "    \"roles\": [\n" +
+                "        \"NETWORK_USER\"\n" +
+                "    ]\n" +
+                "}";
+        Assert.assertEquals(XSSUtils.checkAndReplaceXSSPatterns(request), requestAfterclean);
+    }
+
+
+    public ArrayList<String> getResource(String filename) throws IOException {
+        String specialCharacters = ResourceHelper.getResourceAsString(filename);
+        ArrayList<String> resourceAsList = new ArrayList<>();
         specialCharacters.lines().forEach(sc -> {
-            System.out.println("blocked text: " + sc);
-            Assert.assertTrue(XSSUtils.hasHTMLTags(sc));
+            resourceAsList.add(sc);
         });
+        return resourceAsList;
     }
 }
