@@ -4,6 +4,7 @@ import com.google.common.base.Strings;
 import com.google.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
 
+
 import jakarta.annotation.Priority;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
@@ -45,15 +46,15 @@ public class XSSFilter implements ContainerRequestFilter {
 
 
     private boolean hasXSSValues(MultivaluedMap<String, String> parameters) {
-        if(parameters != null && !parameters.isEmpty()) {
+        if (parameters != null && !parameters.isEmpty()) {
             return parameters.entrySet().stream()
                     .filter(Objects::nonNull)
-                    .filter(entry -> !EXCLUDED_HEADERS.contains(Strings.nullToEmpty(entry.getKey()).toLowerCase()) )
+                    .filter(entry -> !EXCLUDED_HEADERS.contains(Strings.nullToEmpty(entry.getKey()).toLowerCase()))
                     .map(Map.Entry::getValue)
                     .filter(Objects::nonNull)
                     .flatMap(List::stream)
                     .filter(Objects::nonNull)
-                    .anyMatch(paramValue -> XSSUtils.matchedXSSPattern(paramValue) || XSSUtils.hasHTMLTags(paramValue));
+                    .anyMatch(paramValue -> XSSUtils.matchedXSSPattern(paramValue));
         }
         return false;
     }
