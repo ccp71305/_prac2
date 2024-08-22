@@ -9,6 +9,10 @@ Currently includes:
 3. Email Sender.
 
 
+#### Supports Mandiant Fix on disclosing sensitive data starting  v1.R.01.004
+# Supports.
+Sensitive data like commitUsername,commitEmail,commitMessage and CommitDescription will be removed as part of this version.
+
 
 #### Supports XSS Mandiat validation   v1.R.01.003
 
