@@ -8,6 +8,10 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
+#### Supports Mandiant Fix on disclosing sensitive data starting  v1.R.01.004
+# Supports.
+Sensitive data like commitUsername,commitEmail,commitMessage and CommitDescription will be removed as part of this version.
+
 #### Supports JDK17 starting  v1.R.01.001
 
 #### Note: All 3 libraries are built and published are seperate artifacts using the same process and will most like have same release version. You also need to be connected to INTTRA VPN to access these artifacts   
