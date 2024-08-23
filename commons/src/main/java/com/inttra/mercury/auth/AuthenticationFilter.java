@@ -56,6 +56,7 @@ public class AuthenticationFilter implements ContainerRequestFilter {
 
         // get authtoken from Authorization Headers
         String authToken = containerRequestContext.getHeaderString("Authorization");
+        String e2ProxyLoginName = containerRequestContext.getHeaderString("iv-user");
         if(!Strings.isNullOrEmpty(authToken)) {
             authToken = authToken.contains(TOKEN_TYPE_BEARER) ? authToken.substring(6).trim() : authToken;
         }
@@ -82,7 +83,7 @@ public class AuthenticationFilter implements ContainerRequestFilter {
         String sudoModule = containerRequestContext.getHeaderString("sudoModule");
 
         if (!Strings.isNullOrEmpty(authToken)) {
-            SecurityContext securityContext = createSecurityContext(oAuthProvider.getInttraPrincipal(authToken, path, sudoCompanyId, sudoModule));
+            SecurityContext securityContext = createSecurityContext(oAuthProvider.getInttraPrincipal(authToken, path, sudoCompanyId, sudoModule,e2ProxyLoginName));
             containerRequestContext.setSecurityContext(securityContext);
         } else {
             throw new WebApplicationException(Response.Status.UNAUTHORIZED);
@@ -164,6 +165,8 @@ public class AuthenticationFilter implements ContainerRequestFilter {
         return Arrays.asList(
                 "/auth",
                 "/auth/login",
+                "/auth/authorize",
+                "/auth/e2proxyflag",
                 "/auth/validate",
                 "/auth/token",
                 "/auth/users/activate",
