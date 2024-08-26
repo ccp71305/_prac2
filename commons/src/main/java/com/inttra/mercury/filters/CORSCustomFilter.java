@@ -44,11 +44,11 @@ public class CORSCustomFilter implements ContainerResponseFilter {
             headers.add(ACCESS_CONTROL_ALLOW_ORIGIN, originHeader);
             headers.add(ACCESS_CONTROL_ALLOW_HEADERS,
                     "origin, content-type, accept, authorization, " +
-                    "cache-control, pragma, if-modified-since, client_id, client_secret, grant_type, code, " +
+                    "cache-control, pragma, if-modified-since, client_id, client_secret, grant_type, code, iv-user, " +
                     HttpHeaderEnum.X_REQUEST_ID.getAttribute());
             headers.add(ACCESS_CONTROL_EXPOSE_HEADERS,
                     "origin, content-type, accept, authorization, " +
-                    "cache-control, pragma, if-modified-since, location, " +
+                    "cache-control, pragma, if-modified-since, location, iv-user, " +
                     HttpHeaderEnum.X_REQUEST_ID.getAttribute());
             headers.add(ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
             headers.add(ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, PUT, DELETE, OPTIONS, HEAD");

@@ -12,10 +12,6 @@ import lombok.NoArgsConstructor;
 public class AppVersion {
     private String branch;
     private String commitId;
-    private String describe;
-    private String commitUserName;
-    private String commitUserEmail;
-    private String commitMessageFull;
     private String commitTime;
     private String buildTime;
     private String buildVersion;

@@ -9,6 +9,12 @@ Currently includes:
 3. Email Sender.
 
 
+#### Added e2Proxy support in AuthenticationFilter starting  v1.R.01.004
+#### Supports Mandiant Fix on disclosing sensitive data starting  v1.R.01.004
+# Supports.
+1. e2Proxy Support and e2proxy iv-header validation added. No impact as long as e2proxtFlag is off. All Services should upgrade to this version.
+2. Sensitive data like commitUsername,commitEmail,commitMessage and CommitDescription will be removed as part of this version.
+
 
 #### Supports XSS Mandiat validation   v1.R.01.003
 

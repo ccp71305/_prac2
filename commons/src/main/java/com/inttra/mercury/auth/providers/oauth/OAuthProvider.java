@@ -17,6 +17,7 @@ import jakarta.ws.rs.client.Invocation;
 import jakarta.ws.rs.client.WebTarget;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.apache.commons.lang3.StringUtils;
 
 /**
  *
@@ -126,7 +127,7 @@ public class OAuthProvider {
     }
 
 
-    public InttraPrincipal getInttraPrincipal(String accessToken, String rootPath, String sudoCompanyId, String sudoModule) {
+    public InttraPrincipal getInttraPrincipal(String accessToken, String rootPath, String sudoCompanyId, String sudoModule, String e2ProxyLoginName) {
         WebTarget webResource = jerseyClient.target(inttraPrincipalURL);
         Invocation.Builder invocationBuilder = webResource.request(MediaType.APPLICATION_JSON_TYPE).header("Authorization", accessToken);
 
@@ -136,6 +137,9 @@ public class OAuthProvider {
                     .header("sudoCompanyId", sudoCompanyId)
                     .header("sudoModule", sudoModule)
                     .header("rootPath", rootPath);
+        }
+        if (StringUtils.isNotBlank(e2ProxyLoginName)) {
+            invocationBuilder.header("e2ProxyLoginName", e2ProxyLoginName);
         }
 
         Response response = invocationBuilder.get();
