@@ -2,6 +2,8 @@ package com.inttra.mercury.security;
 
 import com.google.common.base.Strings;
 import com.google.inject.Singleton;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 import lombok.extern.slf4j.Slf4j;
 
 
@@ -32,12 +34,12 @@ public class XSSFilter implements ContainerRequestFilter {
 
         // find XSS values in Header Values
         if(hasXSSValues(requestContext.getHeaders())) {
-            throw new IllegalArgumentException("XSS Values found in Headers. Please check the request");
+            throw new WebApplicationException("XSS Values found in Headers. Please check the request", Response.Status.BAD_REQUEST);
         }
 
         // find XSS values in Query Parameters Values
         if(hasXSSValues(requestContext.getUriInfo().getQueryParameters())) {
-            throw new IllegalArgumentException("XSS Values found in Query Parameters. Please check the request");
+            throw new WebApplicationException("XSS Values found in Query Parameters. Please check the request", Response.Status.BAD_REQUEST);
         }
 
         //TODO: Cookie Validation TBD
