@@ -14,6 +14,7 @@ Currently includes:
 # Supports.
 1. e2Proxy Support and e2proxy iv-header validation added. No impact as long as e2proxtFlag is off. All Services should upgrade to this version.
 2. Sensitive data like commitUsername,commitEmail,commitMessage and CommitDescription will be removed as part of this version.
+3. Bug_fix for the Error Msg for XSS validation in Filter
 
 
 #### Supports XSS Mandiat validation   v1.R.01.003
