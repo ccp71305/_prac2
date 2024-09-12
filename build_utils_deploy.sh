@@ -8,5 +8,5 @@ if [[ $PUBLISH == true ]]; then
 fi
 $M2_HOME/bin/mvn verify package -pl utils/dropwizard-metrics-datadog -am;
 if [[ $PUBLISH == true ]]; then
-  $M2_HOME/bin/mvn deploy:deploy-file -DpomFile=./utils/dropwizard-metrics-datadog/flattened_pom.xml -Dfile=utils/dropwizard-metrics-datadog/target/dropwizard-metrics-datadog-4.0.1.jar -DrepositoryId=inttra-maven -Durl=https://inttra-ci.dev.e2open.com/maven2;
+  $M2_HOME/bin/mvn deploy:deploy-file -DpomFile=./utils/dropwizard-metrics-datadog/flattened_pom.xml -Dfile=utils/dropwizard-metrics-datadog/target/dropwizard-metrics-datadog-4.0.2.jar -DrepositoryId=inttra-maven -Durl=https://inttra-ci.dev.e2open.com/maven2;
 fi
