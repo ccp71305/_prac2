@@ -9,12 +9,12 @@
     <module>commons</module>
     <module>dynamo-client</module>
     <module>email-sender</module>
-    <module>metrics-datadog-parent</module>
+    <module>utils/dropwizard-metrics-datadog</module>
     <module>utils/local-dynamodb</module>
     <module>utils/local-elasticsearch</module>
   </modules>
   <properties>
-    <dependency.version>1.R.01.004</dependency.version>
+    <dependency.version>1.R.01.005</dependency.version>
     <utils.dependency.version>1.R.01.003</utils.dependency.version>
     <maven-surefire-plugin.version>3.1.2</maven-surefire-plugin.version>
     <maven-failsafe-plugin.version>3.1.2</maven-failsafe-plugin.version>
@@ -25,8 +25,7 @@
     <guice.version>7.0.0</guice.version>
     <lombok.version>1.18.28</lombok.version>
     <dropwizard.version>4.0.7</dropwizard.version>
-    <metrics-datadog-version>4.0.1</metrics-datadog-version>
-    <dropwizard.metrics.version>4.0.1</dropwizard.metrics.version>
+    <dropwizard-metrics-datadog>4.0.2</dropwizard-metrics-datadog>
     <jackson-dataformat-csv>2.16.2</jackson-dataformat-csv>
     <jackson-datatype-joda>2.16.2</jackson-datatype-joda>
     <jackson-dataformat-jsr310>2.16.2</jackson-dataformat-jsr310>
@@ -44,7 +43,7 @@
     <io.searchbox.jest.version>5.3.3</io.searchbox.jest.version>
     <assertj.core.version>3.8.0</assertj.core.version>
     <jknack.handlebars.version>4.3.1</jknack.handlebars.version>
-    <apache.poi.version>5.2.5</apache.poi.version>
+    <apache.poi.version>5.2.3</apache.poi.version>
     <jacoco.plugin.version>0.8.11</jacoco.plugin.version>
   </properties>
   <dependencyManagement>

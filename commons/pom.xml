@@ -94,7 +94,7 @@
         <dependency>
             <groupId>com.inttra.mercury</groupId>
             <artifactId>dropwizard-metrics-datadog</artifactId>
-            <version>4.0.1</version>
+            <version>${dropwizard-metrics-datadog}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.poi</groupId>
