@@ -104,6 +104,9 @@ public class XSSInterceptor implements ReaderInterceptor {
                     }
                 }
             }
+        } else if (jsonNode.isArray()) {
+            handleJsonNode(jsonNode.get(0));
+
         } else {
             throw new IllegalArgumentException("Error while parsing json : " + jsonNode);
         }
