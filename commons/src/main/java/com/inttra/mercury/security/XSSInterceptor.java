@@ -1,6 +1,8 @@
 package com.inttra.mercury.security;
 
+import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -58,7 +60,11 @@ public class XSSInterceptor implements ReaderInterceptor {
 
             return handleJsonNode(JsonSupport.OBJECT_MAPPER.readTree(requestBody)).toString();
 
-        } catch (Exception e) {
+        }catch (JsonParseException jsonParseException){
+            //Payload is not in Json format. Consider as String and clean XSS
+            return XSSUtils.checkAndReplaceHTMLTagsAndPatterns(requestBody);
+        }
+        catch (Exception e) {
             throw new IllegalArgumentException("Error while parsing json : " + e.getMessage(), e);
         }
 
@@ -118,7 +124,7 @@ public class XSSInterceptor implements ReaderInterceptor {
                 }
             }
         } else if (jsonNode.isTextual()) {
-            String cleanedValue = XSSUtils.checkAndReplaceHTMLTagsAndPatterns(jsonNode.asText());
+            String cleanedValue = XSSUtils.checkAndReplaceHTMLTagsAndPatterns(jsonNode.toString());
             ObjectMapper mapper = JsonSupport.OBJECT_MAPPER;
             return mapper.valueToTree(cleanedValue);
         } else {
