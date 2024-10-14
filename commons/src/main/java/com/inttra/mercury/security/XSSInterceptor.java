@@ -83,54 +83,57 @@ public class XSSInterceptor implements ReaderInterceptor {
     private JsonNode handleJsonNode(JsonNode jsonNode) {
         if (jsonNode.isObject()) {
             ObjectNode objectNode = (ObjectNode) jsonNode;
-            Iterator<Map.Entry<String, JsonNode>> iter = objectNode.fields();
 
-            while (iter.hasNext()) {
+            for (Iterator<Map.Entry<String, JsonNode>> iter = objectNode.fields(); iter.hasNext(); ) {
                 Map.Entry<String, JsonNode> entry = iter.next();
-//              Checking if the entry is an Array
-                if (entry.getValue().isArray()) {
-                    entry.getValue().elements().forEachRemaining(listEntry -> {
-                        if (listEntry.isObject()) {
-                            handleJsonNode(listEntry);
-                        }
-                    });
-                }
-//              Checking the Entry is an object
-                if (entry.getValue().isObject()) {
-                    handleJsonNode(entry.getValue());
-                }
-//              Checkig of the String contains "<"  Or XssPattern
-                if (entry.getValue().toString().contains("<") || XSSUtils.matchedXSSPattern(entry.getValue().toString())) {
-                    if (entry.getValue().isArray()) {
-                        ArrayNode clearedArray = JsonSupport.OBJECT_MAPPER.createArrayNode();
-                        for (JsonNode value : entry.getValue()) {
-                            String cleanedValue = XSSUtils.checkAndReplaceHTMLTagsAndPatterns(String.valueOf(value));
-                            clearedArray.add(cleanedValue.replace("\"", ""));
+                JsonNode value = entry.getValue();
 
-                        }
-                        ((ObjectNode) jsonNode).put(entry.getKey(), clearedArray);
-                    } else {
-                        String cleanedValue = XSSUtils.checkAndReplaceHTMLTagsAndPatterns(entry.getValue().asText());
-                        ((ObjectNode) jsonNode).put(entry.getKey(), cleanedValue);
-                    }
+                if (value.isArray()) {
+                    processArrayNode(entry, objectNode);
+                } else if (value.isObject()) {
+                    // Recursively process the object and update in the ObjectNode
+                    JsonNode processedValue = handleJsonNode(value);
+                    objectNode.set(entry.getKey(), processedValue);
+                } else if (value.isTextual() || value.toString().contains("<") || XSSUtils.matchedXSSPattern(value.toString())) {
+                    sanitizeAndReplace(entry, objectNode, value);
                 }
             }
-        } else if (jsonNode.isArray()) {
-            if(jsonNode.isEmpty()) {
-                return jsonNode;
-            }else {
-                for (JsonNode eachEntry : jsonNode){
-                    handleJsonNode(eachEntry);
-                }
+            return objectNode; // Return the updated object node
+        }
+
+        // Check for arrays
+        if (jsonNode.isArray()) {
+            for (JsonNode eachEntry : jsonNode) {
+                handleJsonNode(eachEntry);
             }
         } else if (jsonNode.isTextual()) {
-            String cleanedValue = XSSUtils.checkAndReplaceHTMLTagsAndPatterns(jsonNode.toString());
-            ObjectMapper mapper = JsonSupport.OBJECT_MAPPER;
-            return mapper.valueToTree(cleanedValue);
+            return JsonSupport.OBJECT_MAPPER.valueToTree(XSSUtils.checkAndReplaceHTMLTagsAndPatterns(jsonNode.asText()));
         } else {
-            throw new IllegalArgumentException("Error while parsing json : " + jsonNode);
+            throw new IllegalArgumentException("Error while parsing json: " + jsonNode);
         }
+
         return jsonNode;
     }
+
+    private void processArrayNode(Map.Entry<String, JsonNode> entry, ObjectNode objectNode) {
+        ArrayNode clearedArray = JsonSupport.OBJECT_MAPPER.createArrayNode();
+        for (JsonNode listEntry : entry.getValue()) {
+            if (listEntry.isObject()) {
+                // Recursively process each object in the array
+                JsonNode processedObject = handleJsonNode(listEntry);
+                clearedArray.add(processedObject);
+            } else {
+                clearedArray.add(XSSUtils.checkAndReplaceHTMLTagsAndPatterns(listEntry.asText()));
+            }
+        }
+        objectNode.set(entry.getKey(), clearedArray); // Update the original object node with the cleared array
+    }
+
+    private void sanitizeAndReplace(Map.Entry<String, JsonNode> entry, ObjectNode objectNode, JsonNode value) {
+        String cleanedValue = XSSUtils.checkAndReplaceHTMLTagsAndPatterns(value.asText());
+        objectNode.put(entry.getKey(), cleanedValue);
+    }
+
+
 
 }

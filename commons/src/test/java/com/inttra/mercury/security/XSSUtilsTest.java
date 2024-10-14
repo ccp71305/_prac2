@@ -51,6 +51,19 @@ public class XSSUtilsTest {
         Assert.assertEquals(stringWithHtml, ">Sample Text");
         Assert.assertNotEquals(stringWithHtml, "<p>Sample Text");
     }
+    @Test
+    public void validateForHTMLWithNewLineCharacterWithUpperCase() {
+        String stringWithHtml = XSSUtils.checkAndReplaceHTMLTagsAndPatterns("<IMG>Sample Text");
+        Assert.assertEquals(stringWithHtml, ">Sample Text");
+        Assert.assertNotEquals(stringWithHtml, "<IMG>Sample Text");
+    }
+
+    @Test
+    public void validateForHTMLWithNewLineCharacterWithMixCase() {
+        String stringWithHtml = XSSUtils.checkAndReplaceHTMLTagsAndPatterns("<ImG>Sample Text");
+        Assert.assertEquals(stringWithHtml, ">Sample Text");
+        Assert.assertNotEquals(stringWithHtml, "<ImG>Sample Text");
+    }
 
     @Test
     public void testForXSSAllowedValuesForHTMLValidation() throws IOException {
