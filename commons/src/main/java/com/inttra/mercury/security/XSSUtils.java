@@ -5,12 +5,13 @@ import com.inttra.mercury.util.ResourceHelper;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.regex.Matcher;
 import java.util.stream.Collectors;
+import java.lang.String;
+import org.apache.commons.lang3.StringUtils;
 
 @Slf4j
 public class XSSUtils {
@@ -90,37 +91,10 @@ public class XSSUtils {
     //checks for the Html tags and also the Patterns in the value
     public static String checkAndReplaceHTMLTagsAndPatterns(String value) {
         if (!Strings.isNullOrEmpty(value)) {
-            boolean isUppercase = Pattern.compile("[A-Z]").matcher(value).find();
-            List<String> tagsWithBothTheCases = new ArrayList<>();
-            for (String htmTag : XSS_HTML_TAGS) {
-                if ((value.contains(htmTag) || value.contains(htmTag + " ")) && !isUppercase) {
-                    value = value.replace(htmTag, "");
+            for (String htmlTag : XSS_HTML_TAGS) {
+                if (StringUtils.containsIgnoreCase(value,htmlTag) || StringUtils.containsIgnoreCase(value,htmlTag+" ")) {
+                    value = value.replaceAll("(?i)"+htmlTag,"");
                 }
-                if (value.contains(htmTag.toUpperCase()) || value.contains(htmTag.toUpperCase() + " ") || isUppercase){
-                    String oldValue = value;
-                    Pattern pattern = Pattern.compile("<[^>]*>");
-                    Matcher matcher = pattern.matcher(value);
-                    StringBuffer result = new StringBuffer();
-                // find and replace
-                    while (matcher.find()) {
-                        // get the matched substring
-                        String matchedSubstring = matcher.group();
-                        // convert it to lowercase
-                        String lowerCaseSubstring = matchedSubstring.toLowerCase();
-                        // replace the matched substring with its lowercase version
-                        matcher.appendReplacement(result, lowerCaseSubstring);
-                    }
-                    // Append the remaining part of the string
-                    matcher.appendTail(result);
-                    String stringAfterConvertingToLowerCase = result.toString();
-                    if (stringAfterConvertingToLowerCase.contains(htmTag)) {
-                        value = stringAfterConvertingToLowerCase.replace(htmTag, "");
-                    }
-                    else {
-                        value = oldValue.replace(htmTag,"");
-                    }
-                }
-
             }
             return checkAndReplaceXSSPatterns(value);
         }

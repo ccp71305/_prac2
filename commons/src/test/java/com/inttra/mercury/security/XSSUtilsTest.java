@@ -66,6 +66,13 @@ public class XSSUtilsTest {
     }
 
     @Test
+    public void validateForHTMLWithNewLineCharacterWithMixCaseForNotHtml() {
+        String stringWithHtml = XSSUtils.checkAndReplaceHTMLTagsAndPatterns("<VEnkat>Sample Text");
+        Assert.assertEquals(stringWithHtml, "<VEnkat>Sample Text");
+        Assert.assertNotEquals(stringWithHtml, "<venkat>Sample Text");
+    }
+
+    @Test
     public void testForXSSAllowedValuesForHTMLValidation() throws IOException {
         ArrayList<String> allowedTxtAsList = getResource("xss/allowedtext.txt");
         ArrayList<String> allowedTxtAsListAfterClean = new ArrayList<>();
