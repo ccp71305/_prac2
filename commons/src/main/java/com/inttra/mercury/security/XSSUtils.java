@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.regex.Pattern;
 import java.util.regex.Matcher;
 import java.util.stream.Collectors;
+import java.lang.String;
+import org.apache.commons.lang3.StringUtils;
 
 @Slf4j
 public class XSSUtils {
@@ -89,10 +91,9 @@ public class XSSUtils {
     //checks for the Html tags and also the Patterns in the value
     public static String checkAndReplaceHTMLTagsAndPatterns(String value) {
         if (!Strings.isNullOrEmpty(value)) {
-
-            for (String htmTag : XSS_HTML_TAGS) {
-                if (value.contains(htmTag) || value.contains(htmTag + " ")) {
-                    value = value.replace(htmTag, "");
+            for (String htmlTag : XSS_HTML_TAGS) {
+                if (StringUtils.containsIgnoreCase(value,htmlTag) || StringUtils.containsIgnoreCase(value,htmlTag+" ")) {
+                    value = value.replaceAll("(?i)"+htmlTag,"");
                 }
             }
             return checkAndReplaceXSSPatterns(value);
