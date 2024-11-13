@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonPropertyOrder({
         "userId", "legacyUserId", "firstName", "middleName", "surName", "companyName", "companyId",
-        "globalId", "loginName", "primaryPhone", "mobilePhone", "fax", "emailAddress", "secondaryEmailAddress", "roles",
+        "globalId", "street1", "street2", "street3", "city", "country", "state", "zipcode", "loginName", "primaryPhone", "mobilePhone", "fax", "emailAddress", "secondaryEmailAddress", "roles",
         "lastLogin", "userStatus", "legacyUser", "idpProvider"
 })
 public class UserExport {
@@ -61,6 +61,34 @@ public class UserExport {
 
     @JsonProperty("Global ID")
     private Integer globalId;
+
+    @JsonProperty("street1")
+    @JsonSerialize(using = CSVStringBeanSerializer.class)
+    private String street1;
+
+    @JsonProperty("street2")
+    @JsonSerialize(using = CSVStringBeanSerializer.class)
+    private String street2;
+
+    @JsonProperty("street3")
+    @JsonSerialize(using = CSVStringBeanSerializer.class)
+    private String street3;
+
+    @JsonProperty("city")
+    @JsonSerialize(using = CSVStringBeanSerializer.class)
+    private String city;
+
+    @JsonProperty("country")
+    @JsonSerialize(using = CSVStringBeanSerializer.class)
+    private String country;
+
+    @JsonProperty("state")
+    @JsonSerialize(using = CSVStringBeanSerializer.class)
+    private String state;
+
+    @JsonProperty("zipcode")
+    @JsonSerialize(using = CSVStringBeanSerializer.class)
+    private String zip;
 
     @JsonProperty("Login Name")
     @JsonSerialize(using = CSVStringBeanSerializer.class)
@@ -113,6 +141,13 @@ public class UserExport {
                 .companyName(user.getCompanyName())
                 .companyId(user.getCompanyId())
                 .globalId(user.getGlobalId())
+                .street1(user.getAddress().getStreet1())
+                .street2(user.getAddress().getStreet2())
+                .street3(user.getAddress().getStreet3())
+                .city(user.getAddress().getCity())
+                .country(user.getAddress().getCountry())
+                .state(user.getAddress().getState())
+                .zip(user.getAddress().getZip())
                 .loginName(user.getLoginName())
                 .primaryPhone(user.getPrimaryPhone())
                 .mobilePhone(user.getMobilePhone())
