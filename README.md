@@ -8,6 +8,10 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
+#### Export - ION-10199 version(v1.R.01.010)
+1. Added the address fields in the UserExport class
+
+
 #### BugFix - ION-9667 (Manage Partners and Blacklist Emails) v1.R.01.006
 #### Supports Array Payload in the POST/PUT API Requests .
 1. Enhancement to version v1.R.01.003 . From 006 version can Validate the Array Payload for XSS validation .
