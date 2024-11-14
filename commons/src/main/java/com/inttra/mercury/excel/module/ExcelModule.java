@@ -3,6 +3,7 @@ package com.inttra.mercury.excel.module;
 import com.google.inject.AbstractModule;
 import com.google.inject.Injector;
 import com.inttra.mercury.excel.config.ExcelConfiguration;
+import com.inttra.mercury.excel.temp.InttraTempFileCreationStrategy;
 import com.inttra.mercury.excel.temp.TempFilesPurgeProcessor;
 import com.inttra.mercury.listener.FixedDelayListenerManager;
 import com.inttra.mercury.util.ResourceHelper;
@@ -41,7 +42,7 @@ public class ExcelModule extends AbstractModule {
         configureCustomFonts();
 
         // Apache POI SXSSFWorkbook - Temp file settings.
-        TempFile.setTempFileCreationStrategy(new DefaultTempFileCreationStrategy(new File(excelConfiguration.getTempFileStorageLocation(), POIFILES)));
+        TempFile.setTempFileCreationStrategy(new InttraTempFileCreationStrategy(new File(excelConfiguration.getTempFileStorageLocation(), POIFILES)));
         try {
             TempFile.createTempDirectory(excelConfiguration.getTempFileStorageLocation());
         } catch (IOException e) {
