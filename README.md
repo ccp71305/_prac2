@@ -8,6 +8,12 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
+
+#### OWASP Issuess - ION-10375 & ION-10307 version(v1.R.01.011)
+1. Upgarded the apache.poi.version FROM 5.2.3 to 5.3.0
+2. upgarded the dropwizard version from 4.0.7 to 4.0.10
+3. Added the custom TempFileCreationStrategy named the class as InttraTempFileCreationStrategy due to there is a code change in latest poi version which is not supporting excel creation. so, creating our own strategy.
+
 #### Export - ION-10199 version(v1.R.01.010)
 1. Added the address fields in the UserExport class
 

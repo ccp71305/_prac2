@@ -14,7 +14,7 @@
     <module>utils/local-elasticsearch</module>
   </modules>
   <properties>
-    <dependency.version>1.R.01.010</dependency.version>
+    <dependency.version>1.R.01.011</dependency.version>
     <utils.dependency.version>1.R.01.003</utils.dependency.version>
     <maven-surefire-plugin.version>3.1.2</maven-surefire-plugin.version>
     <maven-failsafe-plugin.version>3.1.2</maven-failsafe-plugin.version>
@@ -24,7 +24,7 @@
     <aws.java.sdk.version>1.12.638</aws.java.sdk.version>
     <guice.version>7.0.0</guice.version>
     <lombok.version>1.18.28</lombok.version>
-    <dropwizard.version>4.0.7</dropwizard.version>
+    <dropwizard.version>4.0.10</dropwizard.version>
     <dropwizard-metrics-datadog>4.0.2</dropwizard-metrics-datadog>
     <jackson-dataformat-csv>2.16.2</jackson-dataformat-csv>
     <jackson-datatype-joda>2.16.2</jackson-datatype-joda>
@@ -43,7 +43,7 @@
     <io.searchbox.jest.version>5.3.3</io.searchbox.jest.version>
     <assertj.core.version>3.8.0</assertj.core.version>
     <jknack.handlebars.version>4.3.1</jknack.handlebars.version>
-    <apache.poi.version>5.2.3</apache.poi.version>
+    <apache.poi.version>5.3.0</apache.poi.version>
     <jacoco.plugin.version>0.8.11</jacoco.plugin.version>
   </properties>
   <dependencyManagement>
