@@ -91,14 +91,21 @@ public class XSSUtils {
     //checks for the Html tags and also the Patterns in the value
     public static String checkAndReplaceHTMLTagsAndPatterns(String value) {
         if (!Strings.isNullOrEmpty(value)) {
-            for (String htmlTag : XSS_HTML_TAGS) {
-                if (StringUtils.containsIgnoreCase(value,htmlTag) || StringUtils.containsIgnoreCase(value,htmlTag+" ")) {
-                    value = value.replaceAll("(?i)"+htmlTag,"");
+                for (String htmlTag : XSS_HTML_TAGS) {
+                    while (checkForHtmlTags(htmlTag,value)){
+                        value = value.replaceAll("(?i)"+htmlTag,"");
+                    }
                 }
-            }
             return checkAndReplaceXSSPatterns(value);
         }
         return value;
+    }
+
+    private static boolean checkForHtmlTags(String htmlTag, String value) {
+        if (StringUtils.containsIgnoreCase(value,htmlTag) || StringUtils.containsIgnoreCase(value,htmlTag+" ")) {
+            return true;
+        }
+        return false;
     }
 
     /**
