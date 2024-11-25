@@ -8,6 +8,10 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
+#### XSS-VALIDATON ION-10540 && ION-10604
+1. ION-10604 - supports Empty Application/json payloads - version (v1.R.01.013) 
+2. ION-10540 - supports Nested Html tags Removal - version (v1.R.01.012)
+
 
 #### OWASP Issuess - ION-10375 & ION-10307 version(v1.R.01.011)
 1. Upgarded the apache.poi.version FROM 5.2.3 to 5.3.0
