@@ -39,6 +39,9 @@ public class XSSInterceptor implements ReaderInterceptor {
                 try (InputStream inputStream = readerInterceptorContext.getInputStream()) {
                     byte[] inputByteArr = inputStream.readAllBytes();
                     String requestBody = new String(inputByteArr, StandardCharsets.UTF_8);
+                    if (requestBody.isEmpty()){
+                        return readerInterceptorContext.proceed();
+                    }
 
                     //getting the request body after checking for HTML Tags and PATTERNS
                     String requestBodyAfterHTMLHandling = handlingHTMLTags(requestBody);
