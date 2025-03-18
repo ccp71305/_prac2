@@ -2,6 +2,9 @@ package com.inttra.mercury.filters;
 
 import com.google.common.base.Strings;
 import com.inttra.mercury.resources.util.HttpHeaderEnum;
+import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.InternalServerErrorException;
+import jakarta.ws.rs.core.Response;
 import lombok.extern.slf4j.Slf4j;
 
 import jakarta.annotation.Priority;
@@ -29,7 +32,7 @@ public class CORSCustomFilter implements ContainerResponseFilter {
 
     @Override
     public void filter(ContainerRequestContext requestContext,
-            ContainerResponseContext responseContext) throws IOException {
+                       ContainerResponseContext responseContext) throws IOException {
         final int ACCESS_CONTROL_MAX_AGE_IN_SECONDS = 12 * 60 * 60;
         String originHeader = requestContext.getHeaderString(HttpHeaderEnum.ORIGIN.getAttribute());
 
@@ -40,20 +43,23 @@ public class CORSCustomFilter implements ContainerResponseFilter {
         log.debug("Header Parameters: " + headers);
 
         if ((!Strings.isNullOrEmpty(originHeader)) && originHeader.toLowerCase().matches(
-                "(.*).inttra.com|(.*).inttra.e2open.com")) {
+                "(.*)\\.inttra\\.com|(.*)\\.inttra\\.e2open\\.com")) {
             headers.add(ACCESS_CONTROL_ALLOW_ORIGIN, originHeader);
             headers.add(ACCESS_CONTROL_ALLOW_HEADERS,
                     "origin, content-type, accept, authorization, " +
-                    "cache-control, pragma, if-modified-since, client_id, client_secret, grant_type, code, iv-user, " +
-                    HttpHeaderEnum.X_REQUEST_ID.getAttribute());
+                            "cache-control, pragma, if-modified-since, client_id, client_secret, grant_type, code, iv-user, " +
+                            HttpHeaderEnum.X_REQUEST_ID.getAttribute());
             headers.add(ACCESS_CONTROL_EXPOSE_HEADERS,
                     "origin, content-type, accept, authorization, " +
-                    "cache-control, pragma, if-modified-since, location, iv-user, " +
-                    HttpHeaderEnum.X_REQUEST_ID.getAttribute());
+                            "cache-control, pragma, if-modified-since, location, iv-user, " +
+                            HttpHeaderEnum.X_REQUEST_ID.getAttribute());
             headers.add(ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
             headers.add(ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, PUT, DELETE, OPTIONS, HEAD");
             headers.add(ACCESS_CONTROL_MAX_AGE, ACCESS_CONTROL_MAX_AGE_IN_SECONDS);
+        }else {
+            // Throw a CORS error with a clear message
+            throw new BadRequestException("The 'Origin' header value does not match allowed origins. " +
+                    "Only requests from domains matching 'inttra.com' or 'inttra.e2open.com' are permitted.");
         }
     }
-
 }

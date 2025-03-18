@@ -8,6 +8,9 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
+#### Cross-Origin Resource Sharing Policy ION-10716
+1. Fixed the Cross-Origin Resource Sharing Policy Filter. - version(v1.R.01.014)
+
 #### XSS-VALIDATON ION-10540 && ION-10604
 1. ION-10604 - supports Empty Application/json payloads - version (v1.R.01.013) 
 2. ION-10540 - supports Nested Html tags Removal - version (v1.R.01.012)
