@@ -56,10 +56,6 @@ public class CORSCustomFilter implements ContainerResponseFilter {
             headers.add(ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
             headers.add(ACCESS_CONTROL_ALLOW_METHODS, "GET, POST, PUT, DELETE, OPTIONS, HEAD");
             headers.add(ACCESS_CONTROL_MAX_AGE, ACCESS_CONTROL_MAX_AGE_IN_SECONDS);
-        }else {
-            // Throw a CORS error with a clear message
-            throw new BadRequestException("The 'Origin' header value does not match allowed origins. " +
-                    "Only requests from domains matching 'inttra.com' or 'inttra.e2open.com' are permitted.");
         }
     }
 }
