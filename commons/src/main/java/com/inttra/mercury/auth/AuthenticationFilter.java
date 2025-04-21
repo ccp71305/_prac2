@@ -185,8 +185,9 @@ public class AuthenticationFilter implements ContainerRequestFilter {
                 "/auth/sso/usersession",
                 "/auth/validate-user",
                 "/auth/principal",
-                "/auth/sso/oauth2/oid"
-        );
+                "/auth/sso/oauth2/oid",
+                "/network/ui-configuration/rum-config"
+                );
     }
 
     private void setTokenFromCookie(ContainerRequestContext containerRequestContext) {
