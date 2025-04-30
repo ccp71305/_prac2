@@ -25,6 +25,7 @@ public interface StorageClient {
     List<StorageObject> listObjects(String bucketName);
     List<StorageObject> listObjects(String bucketName, String prefix);
     boolean objectExists(String bucketName, String key);
+    boolean copyObject(String srcBucket, String srcFileName, String dstBucket, String dstFileName);
     
     // Pre-signed URL operations
     String generatePresignedUrl(String bucketName, String key, Duration expiration);
