@@ -3,8 +3,9 @@ package com.inttra.mercury.cloudsdk.storage.service.client;
 import com.inttra.mercury.cloudsdk.storage.service.StorageClient;
 import com.inttra.mercury.cloudsdk.storage.service.StorageObject;
 import software.amazon.awssdk.core.ResponseBytes;
-import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.core.sync.ResponseTransformer;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -13,15 +14,20 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
 import java.io.File;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * The client implementation encapsulates the AWS S3 SDK client and provides a simplified interface 
  * for storage operations.
  */
+@Slf4j
 public class S3StorageClient implements StorageClient {
     private static final String SERVICE_NAME = "cloud-sdk-s3";
     private final S3Client s3Client;
@@ -43,7 +49,7 @@ public class S3StorageClient implements StorageClient {
                     .build();
 
             s3Client.headBucket(headRequest);
-            System.out.println("Bucket already exists: " + bucketName); // TODO
+            log.info("Bucket already exists: " + bucketName); 
             return;
 
         } catch (S3Exception e) {
@@ -51,29 +57,38 @@ public class S3StorageClient implements StorageClient {
                 // Re-throw any error other than 404 (Not Found)
                 throw e;
             }
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
+        } catch (Exception e) {
+            log.error("Unexpected error: " + e.getMessage());
+            throw new RuntimeException(e);
         }
 
         try {
-            CreateBucketRequest.Builder createBucketRequest = CreateBucketRequest.builder()
-                    .bucket(bucketName);
+            CreateBucketRequest createBucketRequest = CreateBucketRequest.builder()
+                .bucket(bucketName)
+                .build();
             
-            s3Client.createBucket(createBucketRequest.build());
-            System.out.println("Bucket created: " + bucketName); // TODO
+            s3Client.createBucket(createBucketRequest);
+            log.info("Bucket created: " + bucketName); 
 
         } catch (BucketAlreadyOwnedByYouException e) {
-            System.out.println("Bucket already owned by you: " + bucketName); // TODO
+            log.error("Bucket already owned by you: " + bucketName); 
         } catch (BucketAlreadyExistsException e) {
             // This exception occurs if the bucket exists but is owned by someone else
-            System.err.println("Bucket name is already taken by another AWS account."); // TODO
+            log.error("Bucket name '{}' is already taken by another AWS account.", bucketName); 
             throw e;
         } catch (S3Exception e) {
-            System.err.println("S3 error while creating bucket: " + e.awsErrorDetails().errorMessage()); // TODO
+            log.error("S3 error while creating bucket: " + e.awsErrorDetails().errorMessage()); 
             throw e;
-        } catch (SdkException e) {
-            System.err.println("AWS SDK error: " + e.getMessage()); // TODO
-            throw e;
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
         } catch (Exception e) {
-            System.err.println("Unexpected error: " + e.getMessage()); // TODO
+            log.error("Unexpected error: " + e.getMessage()); 
             throw new RuntimeException(e);
         }
     }
@@ -88,11 +103,18 @@ public class S3StorageClient implements StorageClient {
             // Check if bucket exists
             s3Client.headBucket(HeadBucketRequest.builder().bucket(bucketName).build());
         } catch (NoSuchBucketException e) {
-            System.err.println("Bucket does not exist: " + bucketName); // TODO
+            log.error("Bucket with name '{}' does not exist: ", bucketName); 
             return;
         } catch (S3Exception e) {
-            System.err.println("Error checking bucket existence: " + e.awsErrorDetails().errorMessage()); // TODO
+            log.error("Error checking bucket existence: " + e.awsErrorDetails().errorMessage()); 
             throw e;
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
+        } catch (Exception e) {
+            log.error("Unexpected error: " + e.getMessage());
+            throw new RuntimeException(e);
         }
 
         try {
@@ -116,22 +138,19 @@ public class S3StorageClient implements StorageClient {
 
             s3Client.deleteBucket(deleteBucketRequest);
 
-            System.out.println("Bucket deleted successfully: " + bucketName); // TODO
+            log.info("Bucket deleted successfully: " + bucketName); 
 
         } catch (S3Exception e) {
-            System.err.println("S3 error during bucket deletion: " + e.awsErrorDetails().errorMessage()); // TODO
+            log.error("S3 error during bucket deletion: " + e.awsErrorDetails().errorMessage()); 
             throw e;
-        } catch (SdkException e) {
-            System.err.println("AWS SDK error during bucket deletion: " + e.getMessage()); // TODO
-            throw e;
-        } catch (IllegalStateException e) {
-            System.err.println(e.getMessage());
-            throw e;
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);      
         } catch (Exception e) {
-            System.err.println("Unexpected error: " + e.getMessage()); // TODO
+            log.error("Unexpected error: " + e.getMessage()); 
             throw new RuntimeException(e);
         }
-        
     }
     
     @Override
@@ -142,15 +161,72 @@ public class S3StorageClient implements StorageClient {
                     .map(Bucket::name)
                     .collect(Collectors.toList());
         }catch(S3Exception e){
-            System.err.println("S3 error listing buckets: " + e.awsErrorDetails().errorMessage()); // TODO
+            log.error("S3 error listing buckets: " + e.awsErrorDetails().errorMessage()); 
             throw e;
-        }catch (SdkException e) {
-            System.err.println("AWS SDK error listing buckets: " + e.getMessage()); // TODO
-            throw e;
+        }catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
         } catch (Exception e) {
-            System.err.println("Unexpected error: " + e.getMessage()); // TODO 
+            log.error("Unexpected error: " + e.getMessage());  
             throw new RuntimeException(e);
         }
+    }
+    
+    @Override
+    public List<StorageObject> listObjects(String bucketName) {
+        if (bucketName == null || bucketName.isBlank()) {
+            throw new IllegalArgumentException("Bucket name must not be null or empty");
+        }
+        
+        List<StorageObject> allObjects = new ArrayList<>();
+        String continuationToken = null; // for pagination, if number of objects > 1000
+        
+        try {
+            do {
+                ListObjectsV2Request.Builder requestBuilder = ListObjectsV2Request.builder()
+                    .bucket(bucketName)
+                    .maxKeys(1000); // max number of objects returned by S3 API 
+                
+                if (continuationToken != null) {
+                    requestBuilder.continuationToken(continuationToken);
+                }                
+               
+                ListObjectsV2Response response = s3Client.listObjectsV2(requestBuilder.build());
+                List<S3Object> s3Objects = response.contents();
+                StorageObject storageObject;
+                
+                for(S3Object obj : s3Objects) {
+                    GetObjectRequest getReq = GetObjectRequest.builder()
+                        .bucket(bucketName)
+                        .key(obj.key())
+                        .build();
+                    
+                    ResponseBytes<GetObjectResponse> objectBytes = s3Client.getObjectAsBytes(getReq);
+                    storageObject =new S3StorageObject(obj, objectBytes);
+                    allObjects.add(storageObject);
+                }
+                
+                continuationToken = response.isTruncated() ? response.nextContinuationToken() : null;
+                
+            } while (continuationToken != null);
+            
+        } catch (NoSuchBucketException e) {
+            log.error("Bucket does not exist: " + bucketName, e);
+        } catch (S3Exception e) {
+            log.error("S3 error occurred while listing objects: " + e.awsErrorDetails().errorMessage(), e);
+            throw e;
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
+        } catch (Exception e) {
+            log.error("Unexpected error while listing S3 objects", e);
+            throw new RuntimeException(e);
+        }
+        log.info("Number of StorageObjects retrieved = {}", allObjects.size());
+        return allObjects;
+        
     }
     
     @Override
@@ -167,7 +243,7 @@ public class S3StorageClient implements StorageClient {
 
             HeadBucketResponse response = s3Client.headBucket(headBucketRequest);
 
-            System.out.println("Bucket exists. Request ID: " + response.responseMetadata().requestId()); // TODO
+            log.info("Bucket exists. Request ID: " + response.responseMetadata().requestId()); 
             return true;
 
         } catch (S3Exception e) {
@@ -176,18 +252,18 @@ public class S3StorageClient implements StorageClient {
                 return false;
             } else if (e.statusCode() == 403) {
                 // Access denied – bucket may exist, but we don't have permission
-                System.err.println("Access denied for bucket: " + bucketName); // TODO 
+                log.error("Access denied for bucket: " + bucketName);  
                 return true; // Bucket exists but is not accessible
             } else {
-                System.err.println("S3 error checking bucket: " + e.awsErrorDetails().errorMessage()); // TODO 
+                log.error("S3 error checking bucket: " + e.awsErrorDetails().errorMessage());  
                 throw e;
             }
-
-        } catch (SdkException e) {
-            System.err.println("AWS SDK error: " + e.getMessage()); // TODO
-            throw e;
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
         } catch (Exception e) {
-            System.err.println("Unexpected error: " + e.getMessage()); // TODO
+            log.error("Unexpected error: " + e.getMessage()); 
             throw new RuntimeException(e);
         }
     }
@@ -215,16 +291,17 @@ public class S3StorageClient implements StorageClient {
                     RequestBody.fromBytes(content)
             );
 
-            System.out.println("Object uploaded successfully. ETag: " + response.eTag()); // TODO
+            log.info("Object uploaded successfully. ETag: " + response.eTag()); 
 
         } catch (S3Exception e) {
-            System.err.println("S3 error: " + e.awsErrorDetails().errorMessage()); // TODO
-            throw e;
-        } catch (SdkException e) {
-            System.err.println("AWS SDK error: " + e.getMessage()); // TODO
-            throw e;
+            log.error("AWS S3 service error '{}' while putObject for bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucketName, key);
+            throw new RuntimeException("AWS S3 service error", e);
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
         } catch (Exception e) {
-            System.err.println("Unexpected error: " + e.getMessage()); // TODO
+            log.error("Unexpected error: " + e.getMessage()); 
             throw new RuntimeException(e);
         }
     }
@@ -240,14 +317,13 @@ public class S3StorageClient implements StorageClient {
         }
         
         try {
-
             ResponseBytes<GetObjectResponse> objectContent = s3Client.getObjectAsBytes(
                     GetObjectRequest.builder()
                             .bucket(bucketName)
                             .key(key)
                             .build());
 
-            System.out.println("Object retrieved successfully. Size: " + objectContent.asByteArray().length + " bytes"); // TODO
+            log.info("Object retrieved successfully. Size: " + objectContent.asByteArray().length + " bytes"); 
 
             HeadObjectResponse headObjectResponse = s3Client.headObject(
                     HeadObjectRequest.builder()
@@ -264,22 +340,21 @@ public class S3StorageClient implements StorageClient {
                             .build(),
                     objectContent);
         }catch (NoSuchKeyException e) {
-            System.err.println("The specified key does not exist: " + key); // TODO
+            log.error("The specified key does not exist: " + key); 
             throw e;
         } catch (S3Exception e) {
-            System.err.println("S3 error: " + e.awsErrorDetails().errorMessage()); // TODO
-            throw e;
-        } catch (SdkException e) {
-            System.err.println("AWS SDK error: " + e.getMessage()); // TODO
-            throw e;
+            log.error("AWS S3 service error '{}' while putObject for bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucketName, key);
+            throw new RuntimeException("AWS S3 service error", e);
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
         } catch (Exception e) {
-            System.err.println("Unexpected error: " + e.getMessage()); // TODO
+            log.error("Unexpected error: " + e.getMessage()); 
             throw new RuntimeException(e);
         }
-    }
-    
-    // Other method implementations...
-    
+    }    
+        
     @Override
     public void putObject(String bucketName, String key, InputStream content, long contentLength) {
         if (bucketName == null || bucketName.isBlank()) {
@@ -303,12 +378,16 @@ public class S3StorageClient implements StorageClient {
                     RequestBody.fromInputStream(content, contentLength)
             );
 
-            // TODO System.out.println("Object uploaded successfully: " + response.eTag());
+            log.info("Object uploaded successfully: " + response.eTag());
         } catch (S3Exception e) {
-            // TODO System.err.println("S3 error: " + e.awsErrorDetails().errorMessage());
-            throw e;
+            log.error("AWS S3 service error '{}' while putObject for bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucketName, key);
+            throw new RuntimeException("AWS S3 service error", e);
+        }catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
         } catch (Exception e) {
-            // TODO System.err.println("Unexpected error: " + e.getMessage());
+            log.error("Unexpected error: " + e.getMessage());
             throw new RuntimeException(e);
         }
     }
@@ -329,17 +408,132 @@ public class S3StorageClient implements StorageClient {
                     putObjectRequest,
                     RequestBody.fromFile(file)
             );
-
-            System.out.println("File uploaded successfully. ETag: " + response.eTag()); // TODO 
+            log.info("File uploaded successfully. ETag: " + response.eTag());
+            
         } catch (S3Exception e) {
-            System.err.println("S3 error: " + e.awsErrorDetails().errorMessage()); // TODO
-            throw e;
+            log.error("AWS S3 service error '{}' while putObject for bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucketName, key);
+            throw new RuntimeException("AWS S3 service error", e);
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
         } catch (Exception e) {
-            System.err.println("Unexpected error: " + e.getMessage()); // TODO
+            log.error("Unexpected error: " + e.getMessage());
             throw new RuntimeException(e);
         }
     }
     
+    /**
+     * Uploads a string as a file to the given S3 bucket.
+     *
+     * @param bucket   S3 bucket name (must not be null/blank)
+     * @param fileName S3 object key (must not be null/blank)
+     * @param content  File content as string (must not be null)
+     * @throws IllegalArgumentException for invalid parameters
+     * @throws RuntimeException         for AWS errors
+     */
+    @Override
+    public void putObject(String bucket, String fileName, String content) {
+        if (bucket == null || bucket.isBlank()) {
+            throw new IllegalArgumentException("Bucket name must not be null or empty");
+        }
+        if (fileName == null || fileName.isBlank()) {
+            throw new IllegalArgumentException("fileName must not be null or empty");
+        }
+        if (content == null || content.isBlank()) {
+            throw new IllegalArgumentException("content must not be null or empty");
+        }
+        
+        try {
+            log.info("Uploading object to S3: bucket='{}', key='{}'", bucket, fileName);
+            
+            PutObjectRequest request = PutObjectRequest.builder()
+                .bucket(bucket)
+                .key(fileName)
+                .contentType("text/plain; charset=UTF-8")
+                .build();
+            
+            PutObjectResponse response = s3Client.putObject(
+                request,
+                RequestBody.fromString(content, StandardCharsets.UTF_8)
+            );
+            
+            log.info("Upload successful. ETag: {}", response.eTag());
+            
+        } catch (S3Exception e) {            
+            log.error("AWS S3 service error '{}' during upload: bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucket, fileName);            
+            throw new RuntimeException("Failed to upload file to S3", e);
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
+        } catch (Exception e) {
+            log.error("Unexpected error while reading from S3", e);
+            throw new RuntimeException("Unexpected error during S3 read", e);
+        }        
+    }
+    
+    /**
+     * Reads the content of a file from an S3 bucket with the specified charset.
+     *
+     * @param bucket   S3 bucket name (must not be null/blank)
+     * @param fileName S3 object key (must not be null/blank)
+     * @param charset  Charset to decode the content.
+     * @return The content of the file as a String.
+     * @throws IllegalArgumentException for invalid inputs.
+     * @throws RuntimeException  for AWS or SDK-related failures.
+     */
+    @Override
+    public String getContent(String bucket, String fileName, Charset charset) {
+        if (bucket == null || bucket.isBlank()) {
+            throw new IllegalArgumentException("Bucket name must not be null or empty");
+        }
+        if (fileName == null || fileName.isBlank()) {
+            throw new IllegalArgumentException("fileName must not be null or empty");
+        }
+        Objects.requireNonNull(charset, "Charset must not be null.");
+        
+        try {
+            log.info("Fetching file from S3: bucket='{}', key='{}'", bucket, fileName);
+            
+            GetObjectRequest request = GetObjectRequest.builder()
+                .bucket(bucket)
+                .key(fileName)
+                .build();
+            
+            ResponseBytes<GetObjectResponse> responseBytes = s3Client.getObject(
+                request,
+                ResponseTransformer.toBytes()
+            );
+            
+            String content = responseBytes.asString(charset);
+            log.info("Successfully fetched {} bytes from S3", content.length());
+            return content;
+            
+        } catch (NoSuchKeyException e) {
+            log.error("File not found in S3: bucket='{}', key='{}'", bucket, fileName, e);
+            throw new RuntimeException("S3 object not found: " + fileName, e);
+        } catch (S3Exception e) {
+            log.error("AWS S3 service error '{}' while fetching: bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucket, fileName);
+            throw new RuntimeException("AWS S3 service error", e);
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
+        } catch (Exception e) {
+            log.error("Unexpected error while reading from S3", e);
+            throw new RuntimeException("Unexpected error during S3 read", e);
+        }        
+    }
+    
+    /**
+     * Deletes a specific S3 object with the given bucket name and key.
+     *
+     * @param bucketName   S3 bucket name (must not be null/blank)
+     * @param key S3 object key (must not be null/blank)
+     * @throws IllegalArgumentException for invalid inputs.
+     * @throws RuntimeException  for AWS or SDK-related failures.
+     */
     @Override
     public void deleteObject(String bucketName, String key) {
         if (bucketName == null || bucketName.isBlank()) {
@@ -357,36 +551,87 @@ public class S3StorageClient implements StorageClient {
 
             DeleteObjectResponse response = s3Client.deleteObject(deleteRequest);
 
-            System.out.println("Successfully deleted object. Request ID: " + response.responseMetadata().requestId()); // TODO
+            log.info("Successfully deleted object. Request ID: " + response.responseMetadata().requestId()); 
 
         } catch (S3Exception e) {
-            System.err.println("S3 Error: " + e.awsErrorDetails().errorMessage()); // TODO 
-            throw e;
-        } catch (SdkException e) {
-            System.err.println("AWS SDK Error: " + e.getMessage()); // TODO
-            throw e;
+            log.error("AWS S3 service error '{}' while deleting : bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucketName, key);
+            throw new RuntimeException("AWS S3 service error", e);
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
         } catch (Exception e) {
-            System.err.println("Unexpected error: " + e.getMessage()); // TODO
+            log.error("Unexpected error: " + e.getMessage()); 
             throw new RuntimeException(e);
         }
-        
     }
     
-    @Override
-    public List<StorageObject> listObjects(String bucketName) {
-        return null;
-    }
+
     
     @Override
     public List<StorageObject> listObjects(String bucketName, String prefix) {
         return null;
     }
     
-    @Override
+    /**
+     * Checks if an object exists in the specified S3 bucket.
+     *
+     * @param bucketName the S3 bucket name (must not be null/blank)
+     * @param key        the object key (must not be null/blank)
+     * @return true if the object exists, false otherwise
+     * @throws IllegalArgumentException if input is invalid
+     * @throws RuntimeException for unexpected AWS or SDK errors
+     */
+    @Override    
     public boolean objectExists(String bucketName, String key) {
-        return false;
+        if (bucketName == null || bucketName.isBlank()) {
+            throw new IllegalArgumentException("Bucket name must not be null or empty");
+        }
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("Key must not be null or empty");
+        }
+        try {
+            HeadObjectRequest request = HeadObjectRequest.builder()
+                .bucket(bucketName)
+                .key(key)
+                .build();
+            
+            s3Client.headObject(request);
+            log.info("Object found in S3: bucket='{}', key='{}'", bucketName, key);
+            return true;
+            
+        } catch (NoSuchKeyException e) {
+            log.info("Object does not exist: bucket='{}', key='{}'", bucketName, key);
+            return false;
+        } catch (S3Exception e) {
+            // AWS S3 returns 404 as a generic error without NoSuchKey for HeadObject sometimes
+            if (e.statusCode() == 404) {
+                log.info("S3 returned 404 Not Found: bucket='{}', key='{}'", bucketName, key);
+                return false;
+            }
+            log.error("AWS S3 service error '{}' while checking for S3 object existence : bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucketName, key);
+            throw new RuntimeException("S3 service error while checking object existence", e);
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error while checking object existence", e);
+            throw new RuntimeException("SDK client error while checking S3 object existence", e);
+        } catch (Exception e) {
+            log.error("Unexpected error while checking object existence", e);
+            throw new RuntimeException("Unexpected error checking S3 object existence", e);
+        }
     }
     
+    /**
+     * Copies a S3 object from a Source bucket and given source Key to a Destination bucket and given destination key.
+     *
+     * @param srcBucket the source S3 bucket name (must not be null/blank)
+     * @param dstBucket the destination S3 bucket name (must not be null/blank)
+     * @param srcFileName  the source object key (must not be null/blank)
+     * @param dstFileName  the destination object key (must not be null/blank)
+     * @return true if the copy succeeds
+     * @throws IllegalArgumentException if input is invalid
+     * @throws RuntimeException for unexpected AWS or SDK errors
+     */
     @Override
     public boolean copyObject(String srcBucket, String srcFileName, String dstBucket, String dstFileName) {
         
@@ -406,31 +651,42 @@ public class S3StorageClient implements StorageClient {
 
             CopyObjectResponse response = s3Client.copyObject(copyRequest);
 
-            System.out.println("Copy succeeded. ETag: " + response.copyObjectResult().eTag()); // TODO
+            log.info("Copy succeeded. ETag: " + response.copyObjectResult().eTag()); // TODO
             return true;
 
         } catch (NoSuchKeyException e) {
-            System.err.println("Source object not found: " + srcBucket); // TODO
+            log.error("Source object not found: " + srcBucket); // TODO
             return false;
 
         } catch (S3Exception e) {
             if (e.statusCode() == 404 || e.statusCode() == 403) {
-                System.err.println("Copy failed (access denied or not found): " + e.awsErrorDetails().errorMessage()); // TODO
+                log.error("Copy failed (access denied or not found): " + e.awsErrorDetails().errorMessage()); // TODO
                 return false;
             }
-            System.err.println("S3 error during copy: " + e.awsErrorDetails().errorMessage()); // TODO
+            log.error("S3 error during copy: " + e.awsErrorDetails().errorMessage()); // TODO
             throw e;
 
-        } catch (SdkException e) {
-            System.err.println("AWS SDK error during copy: " + e.getMessage()); // TODO
-            throw e;
-
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
         } catch (Exception e) {
-            System.err.println("Unexpected error during copy: " + e.getMessage()); // TODO
+            log.error("Unexpected error during copy: " + e.getMessage()); // TODO
             throw new RuntimeException(e);
         }
     }
     
+    /**
+     * Generates a pre-signed URL using AWS <code>S3Presigner</code> for a given S3 bucket, 
+     * given S3 key and for a specified Duration
+     *
+     * @param bucketName the S3 bucket name (must not be null/blank)
+     * @param key  the object key (must not be null/blank)
+     * @param expiration  the specified duration the URL will be valid (must not be null/blank)
+     * @return the pre-signed URL
+     * @throws IllegalArgumentException if input is invalid
+     * @throws RuntimeException for unexpected AWS or SDK errors
+     */
     @Override
     public String generatePresignedUrl(String bucketName, String key, Duration expiration) {
         if (bucketName == null || bucketName.isBlank()) {
@@ -460,14 +716,15 @@ public class S3StorageClient implements StorageClient {
                 presignedUrl = presigner.presignGetObject(presignRequest).url();
             }
             
-            System.out.println("Presigned URL generated: " + presignedUrl); // TODO
+            log.info("Pre-signed URL generated: " + presignedUrl); 
             return presignedUrl.toString();
 
-        } catch (SdkException e) {
-            System.err.println("AWS SDK error while generating presigned URL: " + e.getMessage()); // TODO
-            throw e;
+        } catch (SdkClientException e) {
+            // This happens *after* retries are exhausted or on non-retryable errors
+            log.error("AWS SDK client error", e);
+            throw new RuntimeException("AWS SDK client error", e);
         } catch (Exception e) {
-            System.err.println("Unexpected error while generating presigned URL: " + e.getMessage()); // TODO
+            log.error("Unexpected error with message '{}' while generating pre-signed URL for bucket '{}' and key '{}' : ", e.getMessage(), bucketName, key); 
             throw new RuntimeException(e);
         }
     }
