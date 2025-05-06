@@ -7,10 +7,9 @@ import software.amazon.awssdk.transfer.s3.model.FileUpload;
 import java.io.File;
 
 /**
- * Use a CRT based S3 Client for TransferManager
+ * Use a CRT based S3 Client for StorageObjectTransferManager
  */
-public interface TransferManager {
+public interface StorageObjectTransferManager {
     FileUpload uploadFile(String bucketName, String key, File file);
-    FileDownload downloadFile(String bucketName, String key, File destinationFile);
-    void cancelAllTransfers();
+    FileDownload downloadFile(String bucketName, String key, File destinationFile);    
 }

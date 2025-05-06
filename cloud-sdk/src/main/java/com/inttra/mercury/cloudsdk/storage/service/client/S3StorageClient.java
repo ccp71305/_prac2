@@ -1,5 +1,6 @@
 package com.inttra.mercury.cloudsdk.storage.service.client;
 
+import com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject;
 import com.inttra.mercury.cloudsdk.storage.service.StorageClient;
 import com.inttra.mercury.cloudsdk.storage.service.StorageObject;
 import software.amazon.awssdk.core.ResponseBytes;
@@ -28,131 +29,151 @@ import lombok.extern.slf4j.Slf4j;
  * for storage operations.
  */
 @Slf4j
-public class S3StorageClient implements StorageClient {
+public class S3StorageClient extends AbstractStorageObject implements StorageClient {
+    
     private static final String SERVICE_NAME = "cloud-sdk-s3";
     private final S3Client s3Client;
     
+    
     public S3StorageClient(S3Client s3Client) {
+        super();
         this.s3Client = s3Client;
     }
     
+    /**
+     * Creates an Amazon S3 bucket with the specified name if it does not already exist.
+     * This method checks if the bucket exists before attempting to create it.
+     * If the bucket already exists under the same ownership, it does not create a new bucket.
+     * Handles various exceptions related to S3 operations and the AWS SDK.
+     *
+     * @param bucketName the name of the bucket to create. Must not be null or empty.
+     * @throws IllegalArgumentException if the bucket name is null or empty.
+     * @throws BucketAlreadyExistsException if the bucket name is already taken by another AWS account.
+     * @throws BucketAlreadyOwnedByYouException if the caller already owns the bucket.
+     * @throws S3Exception if there is an error reported by the S3 service.
+     * @throws SdkClientException if there is an error with the AWS SDK.
+     * @throws RuntimeException if an unexpected error occurs during the operation.
+     */
     @Override
     public void createBucket(String bucketName) {
-        if (bucketName == null || bucketName.isBlank()) {
-            throw new IllegalArgumentException("Bucket name must not be null or empty");
-        }
-
-        try {
-            // Check if bucket already exists
-            HeadBucketRequest headRequest = HeadBucketRequest.builder()
-                    .bucket(bucketName)
-                    .build();
-
-            s3Client.headBucket(headRequest);
-            log.info("Bucket already exists: " + bucketName); 
+        validateBucketName(bucketName);
+        
+        if (isBucketExisting(bucketName)) {
+            log.info("Bucket already exists: {}", bucketName);
             return;
-
-        } catch (S3Exception e) {
-            if (e.statusCode() != 404) {
-                // Re-throw any error other than 404 (Not Found)
-                throw e;
-            }
-        } catch (SdkClientException e) {
-            // This happens *after* retries are exhausted or on non-retryable errors
-            log.error("AWS SDK client error", e);
-            throw new RuntimeException("AWS SDK client error", e);
-        } catch (Exception e) {
-            log.error("Unexpected error: " + e.getMessage());
-            throw new RuntimeException(e);
         }
-
+        
+        attemptBucketCreation(bucketName);
+    }
+    
+    private boolean isBucketExisting(String bucketName) {
+        try {
+            HeadBucketRequest headRequest = HeadBucketRequest.builder()
+                .bucket(bucketName)
+                .build();
+            s3Client.headBucket(headRequest);
+            return true;
+        } catch (NoSuchBucketException e) {
+            log.info("Bucket with name '{}' does not exist", bucketName);
+            return false;
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404) {
+                return false;
+            }
+            throw handleS3Exception("Error checking bucket existence", e);            
+        } catch (SdkClientException e) {
+            throw handleSdkException("AWS SDK client error", e);
+        } catch (Exception e) {
+            throw handleUnexpectedException(e);
+        }
+    }
+    
+    private void attemptBucketCreation(String bucketName) {
         try {
             CreateBucketRequest createBucketRequest = CreateBucketRequest.builder()
                 .bucket(bucketName)
                 .build();
             
             s3Client.createBucket(createBucketRequest);
-            log.info("Bucket created: " + bucketName); 
-
+            log.info("Successfully created bucket: {}", bucketName);
         } catch (BucketAlreadyOwnedByYouException e) {
-            log.error("Bucket already owned by you: " + bucketName); 
+            log.error("Bucket already owned by you: {}", bucketName);
         } catch (BucketAlreadyExistsException e) {
-            // This exception occurs if the bucket exists but is owned by someone else
-            log.error("Bucket name '{}' is already taken by another AWS account.", bucketName); 
+            log.error("Bucket name '{}' is already taken by another AWS account.", bucketName);
             throw e;
         } catch (S3Exception e) {
-            log.error("S3 error while creating bucket: " + e.awsErrorDetails().errorMessage()); 
-            throw e;
+            throw handleS3Exception(
+                String.format("S3 error while creating bucket, error message '%s'",e.awsErrorDetails().errorMessage()), e);
         } catch (SdkClientException e) {
-            // This happens *after* retries are exhausted or on non-retryable errors
-            log.error("AWS SDK client error", e);
-            throw new RuntimeException("AWS SDK client error", e);
+            throw handleSdkException("AWS SDK client error", e);
         } catch (Exception e) {
-            log.error("Unexpected error: " + e.getMessage()); 
-            throw new RuntimeException(e);
+            throw handleUnexpectedException(e);
         }
     }
     
+    /**
+     * Deletes an Amazon S3 bucket if it exists and is empty. 
+     * This method first checks if the specified bucket exists, then ensures it is empty 
+     * before attempting to delete it. If the bucket does not exist, no action is performed.
+     * If the bucket is not empty, an IllegalStateException is thrown.
+     *
+     * @param bucketName The name of the S3 bucket to delete. Must not be null or empty.
+     * @throws IllegalArgumentException If the bucket name is null or empty.
+     * @throws IllegalStateException If the bucket is not empty.
+     * @throws RuntimeException If an error occurs while interacting with the AWS S3 service
+     *         or any unexpected exception is encountered.
+     */
     @Override
     public void deleteBucket(String bucketName) {
-        if (bucketName == null || bucketName.isBlank()) {
-            throw new IllegalArgumentException("Bucket name must not be null or empty");
-        }
-
-        try {
-            // Check if bucket exists
-            s3Client.headBucket(HeadBucketRequest.builder().bucket(bucketName).build());
-        } catch (NoSuchBucketException e) {
-            log.error("Bucket with name '{}' does not exist: ", bucketName); 
+        validateBucketName(bucketName);
+        if (!isBucketExisting(bucketName)) {
             return;
-        } catch (S3Exception e) {
-            log.error("Error checking bucket existence: " + e.awsErrorDetails().errorMessage()); 
-            throw e;
-        } catch (SdkClientException e) {
-            // This happens *after* retries are exhausted or on non-retryable errors
-            log.error("AWS SDK client error", e);
-            throw new RuntimeException("AWS SDK client error", e);
-        } catch (Exception e) {
-            log.error("Unexpected error: " + e.getMessage());
-            throw new RuntimeException(e);
         }
-
+        ensureBucketEmpty(bucketName);
+        performBucketDeletion(bucketName);
+    }
+    
+    private void ensureBucketEmpty(String bucketName) {
         try {
-            // Check if the bucket is empty
             ListObjectsV2Response listResponse = s3Client.listObjectsV2(
-                    ListObjectsV2Request.builder()
-                            .bucket(bucketName)
-                            .maxKeys(1) // Only need to check for one object
-                            .build()
+                ListObjectsV2Request.builder()
+                    .bucket(bucketName)
+                    .maxKeys(1)
+                    .build()
             );
-
-            List<S3Object> objects = listResponse.contents();
-            if (objects != null && !objects.isEmpty()) {
+            if (!listResponse.contents().isEmpty()) {
                 throw new IllegalStateException("Bucket is not empty: " + bucketName);
             }
-
-            // Proceed to delete the bucket
-            DeleteBucketRequest deleteBucketRequest = DeleteBucketRequest.builder()
-                    .bucket(bucketName)
-                    .build();
-
-            s3Client.deleteBucket(deleteBucketRequest);
-
-            log.info("Bucket deleted successfully: " + bucketName); 
-
         } catch (S3Exception e) {
-            log.error("S3 error during bucket deletion: " + e.awsErrorDetails().errorMessage()); 
-            throw e;
+            throw handleS3Exception("Error checking bucket contents", e);
         } catch (SdkClientException e) {
-            // This happens *after* retries are exhausted or on non-retryable errors
-            log.error("AWS SDK client error", e);
-            throw new RuntimeException("AWS SDK client error", e);      
+            throw handleSdkException("AWS SDK client error", e);
         } catch (Exception e) {
-            log.error("Unexpected error: " + e.getMessage()); 
-            throw new RuntimeException(e);
+            throw handleUnexpectedException(e);
         }
     }
     
+    private void performBucketDeletion(String bucketName) {
+        try {
+            DeleteBucketRequest deleteBucketRequest = DeleteBucketRequest.builder()
+                .bucket(bucketName)
+                .build();
+            s3Client.deleteBucket(deleteBucketRequest);
+            log.info("Bucket '{}' deleted successfully", bucketName);
+        } catch (S3Exception e) {
+            throw handleS3Exception("Error during bucket deletion", e);
+        } catch (SdkClientException e) {
+            throw handleSdkException("AWS SDK client error", e);
+        } catch (Exception e) {
+            throw handleUnexpectedException(e);
+        }
+    }    
+    
+    /**
+     * Provides a List of all existing bucket names 
+     * @return List<String> of existing bucket names
+     * @throws RuntimeException for unexpected AWS or SDK errors
+     */
     @Override
     public List<String> listBuckets() {
         try {
@@ -161,18 +182,27 @@ public class S3StorageClient implements StorageClient {
                     .map(Bucket::name)
                     .collect(Collectors.toList());
         }catch(S3Exception e){
-            log.error("S3 error listing buckets: " + e.awsErrorDetails().errorMessage()); 
-            throw e;
+            if(e.awsErrorDetails() != null) // mainly for unit tests
+                log.error("S3 error listing buckets: {}", e.awsErrorDetails().errorMessage());
+            throw handleS3Exception("AWS S3 service error", e);            
         }catch (SdkClientException e) {
             // This happens *after* retries are exhausted or on non-retryable errors
             log.error("AWS SDK client error", e);
-            throw new RuntimeException("AWS SDK client error", e);
-        } catch (Exception e) {
-            log.error("Unexpected error: " + e.getMessage());  
-            throw new RuntimeException(e);
+            throw handleSdkException("AWS SDK client error", e);            
+        } catch (Exception e) {            
+            throw handleUnexpectedException(e);
         }
     }
     
+    /**
+     * For a given S3 bucket name, lists the objects stored in the bucket and returns a List of 
+     * <code>StorageObject</code> representation
+     * 
+     * @param bucketName the S3 bucket name (must not be null/blank)
+     * @return List<StorageObject>
+     * @throws IllegalArgumentException if input is invalid
+     * @throws RuntimeException for unexpected AWS or SDK errors     
+     */
     @Override
     public List<StorageObject> listObjects(String bucketName) {
         if (bucketName == null || bucketName.isBlank()) {
@@ -215,7 +245,7 @@ public class S3StorageClient implements StorageClient {
             log.error("Bucket does not exist: " + bucketName, e);
         } catch (S3Exception e) {
             log.error("S3 error occurred while listing objects: " + e.awsErrorDetails().errorMessage(), e);
-            throw e;
+            throw new RuntimeException("AWS S3 service error", e);
         } catch (SdkClientException e) {
             // This happens *after* retries are exhausted or on non-retryable errors
             log.error("AWS SDK client error", e);
@@ -229,6 +259,14 @@ public class S3StorageClient implements StorageClient {
         
     }
     
+    /**
+     * Checks if a S3 bucket exists with the specified bucket name.
+     *
+     * @param bucketName the S3 bucket name (must not be null/blank)
+     * @return true if the bucket exists, false otherwise
+     * @throws IllegalArgumentException if input is invalid
+     * @throws RuntimeException for unexpected AWS or SDK errors
+     */
     @Override
     public boolean bucketExists(String bucketName) {
 
@@ -268,6 +306,15 @@ public class S3StorageClient implements StorageClient {
         }
     }
     
+    /**
+     * Uploads a byte[] content to the given S3 bucket and key.
+     *
+     * @param bucketName   S3 bucket name (must not be null/blank)
+     * @param key S3 object key (must not be null/blank)
+     * @param content  byte[] content (must not be null or zero length)
+     * @throws IllegalArgumentException for invalid parameters
+     * @throws RuntimeException         for AWS errors
+     */
     @Override
     public void putObject(String bucketName, String key, byte[] content) {
         if (bucketName == null || bucketName.isBlank()) {
@@ -307,6 +354,15 @@ public class S3StorageClient implements StorageClient {
     }
     
     
+    /**
+     * Retrieves the Object at the given S3 bucket and key as a <code>StorageObject</code> representation.
+     *
+     * @param bucketName   S3 bucket name (must not be null/blank)
+     * @param key S3 object key (must not be null/blank)
+     * @return StorageObject encapsulating the S3Object and the content           
+     * @throws IllegalArgumentException for invalid parameters
+     * @throws RuntimeException         for AWS errors
+     */
     @Override
     public StorageObject getObject(String bucketName, String key) {
         if (bucketName == null || bucketName.isBlank()) {
@@ -353,8 +409,18 @@ public class S3StorageClient implements StorageClient {
             log.error("Unexpected error: " + e.getMessage()); 
             throw new RuntimeException(e);
         }
-    }    
-        
+    }
+    
+    /**
+     * Uploads an InputStream content to the given S3 bucket and key.
+     *
+     * @param bucketName   S3 bucket name (must not be null/blank)
+     * @param key S3 object key (must not be null/blank)
+     * @param content  InputStream content (must not be null)
+     * @param contentLength length of the InputStream
+     * @throws IllegalArgumentException for invalid parameters
+     * @throws RuntimeException         for AWS errors
+     */
     @Override
     public void putObject(String bucketName, String key, InputStream content, long contentLength) {
         if (bucketName == null || bucketName.isBlank()) {
@@ -392,12 +458,19 @@ public class S3StorageClient implements StorageClient {
         }
     }
     
+    /**
+     * Uploads a File to the given S3 bucket and key.
+     *
+     * @param bucketName   S3 bucket name (must not be null/blank)
+     * @param key S3 object key (must not be null/blank)
+     * @param file  File content (must be valid and exists)
+     * @throws IllegalArgumentException for invalid parameters
+     * @throws RuntimeException         for AWS errors
+     */
     @Override
     public void putObject(String bucketName, String key, File file) {
-        if (!file.exists() || !file.isFile()) {
-            throw new IllegalArgumentException("Invalid file: " + file.getAbsolutePath());
-        }
-
+        validateInput(bucketName, key, file);
+        
         try {
             PutObjectRequest putObjectRequest = PutObjectRequest.builder()
                     .bucket(bucketName)
@@ -730,3 +803,4 @@ public class S3StorageClient implements StorageClient {
     }
     
 }
+
