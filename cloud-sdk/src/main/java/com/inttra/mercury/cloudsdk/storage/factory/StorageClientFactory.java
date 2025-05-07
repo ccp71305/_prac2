@@ -11,10 +11,12 @@ import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.retries.StandardRetryStrategy;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.transfer.s3.S3TransferManager;
 import software.amazon.awssdk.utils.Validate;
 
@@ -29,8 +31,12 @@ import lombok.extern.slf4j.Slf4j;
  * The factory pattern provides an easy way to create different variants of storage clients 
  * with the appropriate configuration
  * 
- * Note : Examples of retryable errors are socket timeouts, service-side throttling, concurrency 
- * or optimistic lock failures, and transient service errors.
+ * Note: Examples of retryable errors are:
+ * socket timeouts, 
+ * service-side throttling, 
+ * concurrency 
+ * optimistic lock failures, 
+ * transient service errors.
  */
 @Slf4j
 public class StorageClientFactory {
@@ -38,6 +44,10 @@ public class StorageClientFactory {
     public static final Region DEFAULT_REGION  = Region.US_EAST_1;
     private static final int DEFAULT_THREAD_POOL_SIZE = Runtime.getRuntime().availableProcessors();
     private static final long DEFAULT_PART_SIZE = 5L * 1024 * 1024; // 5MB
+    private static final int DEFAULT_MAX_CONNECTIONS = 50;
+    private static final int DEFAULT_CONNECTION_TIMEOUT_SECONDS = 10;
+    private static final int DEFAULT_SOCKET_TIMEOUT_SECONDS = 30;
+    private static final int DEFAULT_CONNECTION_ACQUISITION_TIMEOUT_SECONDS = 10;
     
     
     private StorageClientFactory() {
@@ -54,7 +64,9 @@ public class StorageClientFactory {
      * @throws IllegalArgumentException if the provided configuration is null or invalid.
      */
     public static StorageClient createS3Client(StorageClientConfig config) {
-        Validate.notNull(config, "StorageClientConfig must not be null");
+        if (config == null) {
+            throw new IllegalArgumentException("StorageClientConfig must not be null");
+        }
         ClientOverrideConfiguration overrideConfig = buildClientOverrideConfig(config);
         S3Client s3Client = buildS3Client(config, overrideConfig);
         return new S3StorageClient(s3Client);
@@ -70,7 +82,9 @@ public class StorageClientFactory {
      * @throws IllegalArgumentException if the provided configuration is null.
      */
     public static StorageClient createWithDefaultRetryStrategy(StorageClientConfig config) {
-        Validate.notNull(config, "StorageClientConfig must not be null");
+        if (config == null) {
+            throw new IllegalArgumentException("StorageClientConfig must not be null");
+        }
         log.info("Creating S3 client with default RetryStrategy");
         ClientOverrideConfiguration overrideConfig = buildDefaultRetryConfig();
         return new S3StorageClient(buildDefaultS3Client(overrideConfig));
@@ -173,23 +187,54 @@ public class StorageClientFactory {
     }
     
     /**
-     * Builds and returns a default {@link S3Client} instance configured with the provided 
-     * {@link ClientOverrideConfiguration}. The client is pre-configured with default settings 
-     * such as the region, credentials provider, HTTP client, and the specified override configuration.
+     * Builds and configures a default instance of {@link S3Client} with the specified 
+     * {@link ClientOverrideConfiguration}. The S3 client is pre-configured to use a default 
+     * region, a default credentials provider, an HTTP client, and any additional override 
+     * settings provided in the configuration.
+     * The ApacheHttpClient is most suited for S3 sync operations and provides a lot of 
+     * configuration options for tuning performance and behavior.
      *
-     * @param overrideConfig the {@link ClientOverrideConfiguration} instance used to set additional
-     *                       client-specific configurations like retry strategies and request timeouts. 
-     *                       Must not be null.
-     * @return a properly configured {@link S3Client} instance for use with S3 operations.
+     * @param overrideConfig the {@link ClientOverrideConfiguration} instance containing 
+     *                       additional settings for modifying client behavior, such as 
+     *                       retry strategies and timeout options. Must not be null.
+     * @return a properly configured {@link S3Client} instance for interacting with the 
+     *         Amazon S3 service.
+     * @throws StorageClientInitializationException if the S3 client cannot be created 
+     *         due to a misconfiguration or other initialization error.
      */
+    
+    
     private static S3Client buildDefaultS3Client(ClientOverrideConfiguration overrideConfig) {
-        return S3Client.builder()
-            .region(DEFAULT_REGION)
-            .credentialsProvider(DefaultCredentialsProvider.create())
-            .overrideConfiguration(overrideConfig)
-            .httpClient(UrlConnectionHttpClient.create())
+        try {
+            return S3Client.builder()
+                .region(DEFAULT_REGION)
+                .credentialsProvider(DefaultCredentialsProvider.create())
+                .overrideConfiguration(overrideConfig)
+                .httpClient(buildHttpClient())
+                .build();
+        } catch (S3Exception e) {
+            log.error("Failed to build default S3 client", e);
+            throw new StorageClientInitializationException("Error creating default S3 client", e);
+        }
+    }
+    
+    /**
+     * Constructs and configures a new instance of {@link ApacheHttpClient} with predefined
+     * settings for maximum connections, connection timeout, socket timeout, and
+     * connection acquisition timeout. These settings ensure optimized HTTP client
+     * performance for interacting with external services.
+     *
+     * @return a fully configured {@link ApacheHttpClient} instance ready for making HTTP requests.
+     */
+    private static ApacheHttpClient buildHttpClient() {
+        return (ApacheHttpClient) ApacheHttpClient.builder()
+            .maxConnections(DEFAULT_MAX_CONNECTIONS)
+            .connectionTimeout(Duration.ofSeconds(DEFAULT_CONNECTION_TIMEOUT_SECONDS))
+            .socketTimeout(Duration.ofSeconds(DEFAULT_SOCKET_TIMEOUT_SECONDS))
+            .connectionAcquisitionTimeout(Duration.ofSeconds(DEFAULT_CONNECTION_ACQUISITION_TIMEOUT_SECONDS))
             .build();
     }
+    
     
     /**
      * Builds and returns an instance of {@link S3TransferManager}, which manages S3 transfer operations
