@@ -158,14 +158,14 @@ public abstract class AbstractStorageObject {
         return new S3OperationException(errorMessage, e.getCause() != null ? e.getCause() : e);
     }
     
-    
     protected RuntimeException handleSdkException(SdkClientException e) {
         log.error("AWS SDK client error", e);
         String message = e.getMessage();
         if (message == null) {
-            message = "Unknown SDK client error";
+            message = e.getCause() != null ? e.getCause().getMessage() : "Unknown SDK client error";
         }
-        return new S3OperationException(format(message), e.getCause() != null ? e.getCause() : e);
+        return new S3OperationException(message, e);
+        //return new S3OperationException(message, e.getCause() != null ? e.getCause() : e);
     }
     
     protected RuntimeException handleUnexpectedException(Exception e) {

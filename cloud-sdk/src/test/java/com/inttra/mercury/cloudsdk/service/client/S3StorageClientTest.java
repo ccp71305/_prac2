@@ -4,6 +4,7 @@ import com.inttra.mercury.cloudsdk.storage.exception.S3OperationException;
 import com.inttra.mercury.cloudsdk.storage.service.StorageObject;
 import com.inttra.mercury.cloudsdk.storage.service.client.S3StorageClient;
 import org.apache.commons.io.FileUtils;
+import org.assertj.core.api.ThrowableAssert;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -456,7 +457,18 @@ public class S3StorageClientTest {
         assertThatThrownBy(() -> s3StorageClient.listObjects(TEST_BUCKET_NAME))
             .isInstanceOf(S3OperationException.class)
             .hasMessageContaining("Connection timeout")
-            .hasCauseInstanceOf(IOException.class);
+            .satisfies(throwable -> {
+                    Throwable sdkException = throwable.getCause();
+                    assertThat(sdkException)
+                        .isInstanceOf(SdkClientException.class)
+                        .hasMessage("Connection timeout")
+                        .hasCauseInstanceOf(IOException.class);
+                    
+                    Throwable ioException = sdkException.getCause();
+                    assertThat(ioException)
+                        .hasMessage("Network error");
+                });
+                
         
     }
     
@@ -902,14 +914,18 @@ public class S3StorageClientTest {
                 .cause(new IOException("Network error"))
                 .build());
         
-        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(S3OperationException.class)
             .hasMessageContaining(errorMessage)
-            .hasCauseInstanceOf(IOException.class)
-            .satisfies(throwable -> {                
-                assertThat(throwable.getCause())
-                    .isInstanceOf(IOException.class)
+            .satisfies(throwable -> {
+                Throwable sdkException = throwable.getCause();
+                assertThat(sdkException)
+                    .isInstanceOf(SdkClientException.class)
+                    .hasMessage(errorMessage)
+                    .hasCauseInstanceOf(IOException.class);
+                
+                Throwable ioException = sdkException.getCause();
+                assertThat(ioException)
                     .hasMessage("Network error");
             });
         
@@ -985,15 +1001,24 @@ public class S3StorageClientTest {
                 .cause(new IOException("Connection reset"))
                 .build());
         
-        assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream2, contentLength))
+        ThrowableAssert.ThrowingCallable callable = () ->
+            s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream2, contentLength);        
+        
+        assertThatThrownBy(callable)
             .isInstanceOf(S3OperationException.class)
             .hasMessageContaining("Network connectivity issues")
-            .hasCauseInstanceOf(IOException.class)
-            .satisfies(throwable -> {                
-                assertThat(throwable.getCause())
+            .satisfies(throwable -> {
+                Throwable sdkException = throwable.getCause();
+                assertThat(sdkException)
+                    .isInstanceOf(SdkClientException.class)
+                    .hasMessage("Network connectivity issues");
+                
+                Throwable ioException = sdkException.getCause();
+                assertThat(ioException)
                     .isInstanceOf(IOException.class)
                     .hasMessage("Connection reset");
             });
+        
         // Verify all cases made exactly one attempt
         verify(s3ClientMock, times(1)).putObject(any(PutObjectRequest.class), any(RequestBody.class));
         

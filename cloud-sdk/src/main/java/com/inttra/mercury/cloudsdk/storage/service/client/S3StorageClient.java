@@ -625,35 +625,39 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
      */
     @Override
     public void deleteObject(String bucketName, String key) {
-        if (bucketName == null || bucketName.isBlank()) {
-            throw new IllegalArgumentException("Bucket name must not be null or empty");
-        }
-        if (key == null || key.isBlank()) {
-            throw new IllegalArgumentException("Key must not be null or empty");
-        }
+        validateBucketName(bucketName);
+        validateKey(key);
 
         try {
-            DeleteObjectRequest deleteRequest = DeleteObjectRequest.builder()
-                    .bucket(bucketName)
-                    .key(key)
-                    .build();
-
-            DeleteObjectResponse response = s3Client.deleteObject(deleteRequest);
-
-            log.info("Successfully deleted object. Request ID: " + response.responseMetadata().requestId()); 
-
+            DeleteObjectResponse response = performDelete(bucketName, key);
+            if (response != null && response.responseMetadata() != null) {
+                log.info("Successfully deleted object. Request ID: {}",
+                    response.responseMetadata().requestId());
+            } else {
+                log.info("Successfully deleted object. No response metadata available.");
+            }
+            
+            
         } catch (S3Exception e) {
-            log.error("AWS S3 service error '{}' while deleting : bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucketName, key);
-            throw new RuntimeException("AWS S3 service error", e);
+            String errorMessage = getAwsErrorDetails(e);
+            log.error("AWS S3 service error '{}' while deleting: bucket='{}', key='{}'", errorMessage, bucketName, key);
+            throw handleS3Exception(errorMessage, e);
         } catch (SdkClientException e) {
             // This happens *after* retries are exhausted or on non-retryable errors
-            log.error("AWS SDK client error", e);
-            throw new RuntimeException("AWS SDK client error", e);
+            throw handleSdkException(e);            
         } catch (Exception e) {
-            log.error("Unexpected error: " + e.getMessage()); 
-            throw new RuntimeException(e);
+            throw handleUnexpectedException(e);            
         }
     }
+    
+    private DeleteObjectResponse performDelete(String bucketName, String key) {
+        DeleteObjectRequest deleteRequest = DeleteObjectRequest.builder()
+            .bucket(bucketName)
+            .key(key)
+            .build();
+        return s3Client.deleteObject(deleteRequest);
+    }
+    
     
     /**
      * Checks if an object exists in the specified S3 bucket.
