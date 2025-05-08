@@ -449,9 +449,8 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
      */
     @Override
     public void putObject(String bucketName, String key, InputStream content, long contentLength) {
-        validateInput(bucketName, key, content, contentLength);
-        
         try {
+            validateInput(bucketName, key, content, contentLength);
             PutObjectRequest putObjectRequest = PutObjectRequest.builder()
                     .bucket(bucketName)
                     .key(key)
@@ -462,7 +461,7 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
                     RequestBody.fromInputStream(content, contentLength)
             );
             
-            log.info("Object uploaded successfully with eTag: {}", response != null ? response.eTag() : "null");
+            log.info("Object uploaded successfully with eTag: {}", response != null ? response.eTag() : "");
             
         } catch (S3Exception e) {
             String errorMessage = getAwsErrorDetails(e);
@@ -491,29 +490,32 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
         validateInput(bucketName, key, file);
         
         try {
-            PutObjectRequest putObjectRequest = PutObjectRequest.builder()
-                    .bucket(bucketName)
-                    .key(key)
-                    .build();
-
-            PutObjectResponse response = s3Client.putObject(
-                    putObjectRequest,
-                    RequestBody.fromFile(file)
-            );
-            log.info("File uploaded successfully. ETag: " + response.eTag());
+            PutObjectResponse response = uploadFileToS3(bucketName, key, file);
+            log.info("File uploaded successfully to bucket='{}', key='{}', ETag='{}'",
+                bucketName, key, response !=null ? response.eTag() : "");
             
         } catch (S3Exception e) {
-            log.error("AWS S3 service error '{}' while putObject for bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucketName, key);
-            throw new RuntimeException("AWS S3 service error", e);
+            String errorMessage = getAwsErrorDetails(e);
+            log.error("S3 error occurred while uploading file to S3: {}", errorMessage);
+            throw handleS3Exception(errorMessage, e);
         } catch (SdkClientException e) {
             // This happens *after* retries are exhausted or on non-retryable errors
-            log.error("AWS SDK client error", e);
-            throw new RuntimeException("AWS SDK client error", e);
+            throw handleSdkException(e);
         } catch (Exception e) {
-            log.error("Unexpected error: " + e.getMessage());
-            throw new RuntimeException(e);
+            throw handleUnexpectedException(e);
         }
     }
+    
+    private PutObjectResponse uploadFileToS3(String bucketName, String key, File file) {
+        PutObjectRequest request = PutObjectRequest.builder()
+            .bucket(bucketName)
+            .key(key)
+            .build();
+        RequestBody fileBody = RequestBody.fromFile(file);
+        
+        return s3Client.putObject(request, fileBody);
+    }
+    
     
     /**
      * Uploads a string as a file to the given S3 bucket.
@@ -577,45 +579,40 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
      */
     @Override
     public String getContent(String bucket, String fileName, Charset charset) {
-        if (bucket == null || bucket.isBlank()) {
-            throw new IllegalArgumentException("Bucket name must not be null or empty");
-        }
-        if (fileName == null || fileName.isBlank()) {
-            throw new IllegalArgumentException("fileName must not be null or empty");
-        }
-        Objects.requireNonNull(charset, "Charset must not be null.");
-        
+        validateContentParameters(bucket, fileName, charset);
+        return fetchContentFromS3(bucket, fileName, charset);
+    }
+    
+    private String fetchContentFromS3(String bucket, String fileName, Charset charset) {
         try {
             log.info("Fetching file from S3: bucket='{}', key='{}'", bucket, fileName);
             
-            GetObjectRequest request = GetObjectRequest.builder()
-                .bucket(bucket)
-                .key(fileName)
-                .build();
-            
-            ResponseBytes<GetObjectResponse> responseBytes = s3Client.getObject(
-                request,
-                ResponseTransformer.toBytes()
-            );
-            
+            ResponseBytes<GetObjectResponse> responseBytes = retrieveObjectFromS3(bucket, fileName);
             String content = responseBytes.asString(charset);
+            
             log.info("Successfully fetched {} bytes from S3", content.length());
             return content;
             
         } catch (NoSuchKeyException e) {
-            log.error("File not found in S3: bucket='{}', key='{}'", bucket, fileName, e);
-            throw new RuntimeException("S3 object not found: " + fileName, e);
+            throw handleNoSuchKeyException(bucket, fileName, e);
         } catch (S3Exception e) {
-            log.error("AWS S3 service error '{}' while fetching: bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucket, fileName);
-            throw new RuntimeException("AWS S3 service error", e);
+            String errorMessage = getAwsErrorDetails(e);
+            log.error("AWS S3 service error '{}' while fetching: bucket='{}', key='{}'", errorMessage, bucket, fileName);
+            throw handleS3Exception(errorMessage, e);
         } catch (SdkClientException e) {
-            // This happens *after* retries are exhausted or on non-retryable errors
-            log.error("AWS SDK client error", e);
-            throw new RuntimeException("AWS SDK client error", e);
+            throw handleSdkException(e);
         } catch (Exception e) {
-            log.error("Unexpected error while reading from S3", e);
-            throw new RuntimeException("Unexpected error during S3 read", e);
-        }        
+            throw handleUnexpectedException(e);
+        }
+    }
+    
+    private ResponseBytes<GetObjectResponse> retrieveObjectFromS3(String bucket, String fileName) {
+        GetObjectRequest request = GetObjectRequest.builder()
+            .bucket(bucket)
+            .key(fileName)
+            .build();
+        
+        return s3Client.getObject(request, ResponseTransformer.toBytes());
     }
     
     /**
@@ -656,11 +653,6 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
             log.error("Unexpected error: " + e.getMessage()); 
             throw new RuntimeException(e);
         }
-    }
-    
-    @Override
-    public List<StorageObject> listObjects(String bucketName, String prefix) {
-        return null;
     }
     
     /**
@@ -725,99 +717,92 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
     @Override
     public boolean copyObject(String srcBucket, String srcFileName, String dstBucket, String dstFileName) {
         
-        if (srcBucket == null || srcBucket.isBlank() ||
-                srcFileName == null || srcFileName.isBlank() ||
-                dstBucket == null || dstBucket.isBlank() ||
-                dstFileName == null || dstFileName.isBlank()) {
-            throw new IllegalArgumentException("Bucket names and file names must not be null or blank.");
-        }
-
+        validateInputs(srcBucket,srcFileName,dstBucket,dstFileName);
+        
         try {
-            CopyObjectRequest copyRequest = CopyObjectRequest.builder()
-                    .sourceBucket(srcBucket)
-                    .destinationBucket(dstBucket)
-                    .destinationKey(dstFileName)
-                    .build();
-
-            CopyObjectResponse response = s3Client.copyObject(copyRequest);
-
-            log.info("Copy succeeded. ETag: " + response.copyObjectResult().eTag()); // TODO
+            CopyObjectResponse response = s3Client.copyObject(createCopyRequest(srcBucket, srcFileName, dstBucket, dstFileName));
+            log.info("Copy succeeded from {}/{} to {}/{}. ETag: {}",
+                srcBucket, srcFileName, dstBucket, dstFileName, response.copyObjectResult().eTag());
             return true;
-
+            
         } catch (NoSuchKeyException e) {
-            log.error("Source object not found: " + srcBucket); // TODO
+            log.info("Source object not found in bucket: {}/{}", srcBucket, srcFileName);
             return false;
 
         } catch (S3Exception e) {
-            if (e.statusCode() == 404 || e.statusCode() == 403) {
-                log.error("Copy failed (access denied or not found): " + e.awsErrorDetails().errorMessage()); // TODO
+            // Handle invalid bucket names (400), access denied (403), and not found (404) cases
+            if (e.statusCode() == 400 || e.statusCode() == 404 || e.statusCode() == 403) {
+                log.error("Copy failed ({}): {})",
+                    e.statusCode() == 400 ? "invalid bucket" :
+                        e.statusCode() == 403 ? "access denied" : "not found",
+                    e.awsErrorDetails() != null ? e.awsErrorDetails().errorMessage() : e.getMessage());                
                 return false;
             }
-            log.error("S3 error during copy: " + e.awsErrorDetails().errorMessage()); // TODO
-            throw e;
-
+            String errorMessage = getAwsErrorDetails(e);
+            log.error("S3 error occurred while copying object from S3: {}", errorMessage);
+            throw handleS3Exception(errorMessage, e);
         } catch (SdkClientException e) {
             // This happens *after* retries are exhausted or on non-retryable errors
-            log.error("AWS SDK client error", e);
-            throw new RuntimeException("AWS SDK client error", e);
+            throw handleSdkException(e);            
         } catch (Exception e) {
-            log.error("Unexpected error during copy: " + e.getMessage()); // TODO
-            throw new RuntimeException(e);
+            throw handleUnexpectedException(e);            
         }
     }
     
+    private CopyObjectRequest createCopyRequest(String srcBucket, String srcFileName,
+                                                String dstBucket, String dstFileName) {
+        return CopyObjectRequest.builder()
+            .sourceBucket(srcBucket)
+            .sourceKey(srcFileName)
+            .destinationBucket(dstBucket)
+            .destinationKey(dstFileName)
+            .build();
+    }
+    
+    
     /**
-     * Generates a pre-signed URL using AWS <code>S3Presigner</code> for a given S3 bucket, 
-     * given S3 key and for a specified Duration
+     * Generates a pre-signed URL for accessing an object in the specified bucket for a limited time.
      *
-     * @param bucketName the S3 bucket name (must not be null/blank)
-     * @param key  the object key (must not be null/blank)
-     * @param expiration  the specified duration the URL will be valid (must not be null/blank)
-     * @return the pre-signed URL
-     * @throws IllegalArgumentException if input is invalid
-     * @throws RuntimeException for unexpected AWS or SDK errors
+     * @param bucketName the name of the bucket containing the object
+     * @param key the key of the object for which the pre-signed URL is being generated
+     * @param expiration the duration until the pre-signed URL expires
+     * @return a string representation of the pre-signed URL
+     * @throws IllegalArgumentException if any of the parameters are invalid
+     * @throws SdkClientException if there is an AWS SDK client error
+     * @throws RuntimeException for unexpected errors during the process
      */
     @Override
     public String generatePresignedUrl(String bucketName, String key, Duration expiration) {
-        if (bucketName == null || bucketName.isBlank()) {
-            throw new IllegalArgumentException("Bucket name must not be null or blank.");
-        }
-        if (key == null || key.isBlank()) {
-            throw new IllegalArgumentException("Key must not be null or blank.");
-        }
-        if (expiration == null || expiration.isNegative() || expiration.isZero()) {
-            throw new IllegalArgumentException("Expiration must be a positive duration.");
-        }
-
+        validatePresignedUrlParameters(bucketName, key, expiration);
+        
         try {
-            GetObjectRequest getObjectRequest = GetObjectRequest.builder()
-                    .bucket(bucketName)
-                    .key(key)
-                    .build();
-
-            GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
-                    .getObjectRequest(getObjectRequest)
-                    .signatureDuration(expiration)
-                    .build();
-
-            URL presignedUrl;
-            try (S3Presigner presigner = S3Presigner.create()) {
-
-                presignedUrl = presigner.presignGetObject(presignRequest).url();
-            }
-            
-            log.info("Pre-signed URL generated: " + presignedUrl); 
+            URL presignedUrl = createPresignedUrl(bucketName, key, expiration);
+            log.info("Pre-signed URL generated: {}", presignedUrl);
             return presignedUrl.toString();
-
+            
         } catch (SdkClientException e) {
             // This happens *after* retries are exhausted or on non-retryable errors
             log.error("AWS SDK client error", e);
-            throw new RuntimeException("AWS SDK client error", e);
+            throw handleSdkException(e);
         } catch (Exception e) {
-            log.error("Unexpected error with message '{}' while generating pre-signed URL for bucket '{}' and key '{}' : ", e.getMessage(), bucketName, key); 
-            throw new RuntimeException(e);
+            throw handleUnexpectedException(e);
         }
     }
     
-}
+    private URL createPresignedUrl(String bucketName, String key, Duration expiration) {
+        GetObjectRequest getObjectRequest = GetObjectRequest.builder()
+            .bucket(bucketName)
+            .key(key)
+            .build();
+        
+        GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+            .getObjectRequest(getObjectRequest)
+            .signatureDuration(expiration)
+            .build();
+        
+        try (S3Presigner presigner = S3Presigner.create()) {
+            return presigner.presignGetObject(presignRequest).url();
+        }
+    }
+} // EOF
 

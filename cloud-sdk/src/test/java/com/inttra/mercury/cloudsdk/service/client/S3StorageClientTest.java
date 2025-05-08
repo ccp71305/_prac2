@@ -3,18 +3,31 @@ package com.inttra.mercury.cloudsdk.service.client;
 import com.inttra.mercury.cloudsdk.storage.exception.S3OperationException;
 import com.inttra.mercury.cloudsdk.storage.service.StorageObject;
 import com.inttra.mercury.cloudsdk.storage.service.client.S3StorageClient;
+import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.core.sync.ResponseTransformer;
 import software.amazon.awssdk.http.SdkHttpResponse;
+
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.Bucket;
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
+import software.amazon.awssdk.services.s3.model.CopyObjectResponse;
+import software.amazon.awssdk.services.s3.model.CopyObjectResult;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.DeleteBucketRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
@@ -32,25 +45,39 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.S3Object;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
+import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.BUCKET_NAME_VALIDATION_MESSAGE;
 import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.CONTENT_LENGTH_EXCEEDED_VALIDATION_MESSAGE;
 import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.CONTENT_LENGTH_VALIDATION_MESSAGE;
+import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.FILE_NAME_MUST_NOT_BE_NULL_OR_EMPTY;
+import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.KEY_VALIDATION_MESSAGE;
+import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.PRESIGNED_URL_EXPIRATION_VALIDATION_MESSAGE;
 import static java.lang.String.format;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.doThrow;
@@ -66,7 +93,7 @@ import static org.mockito.Mockito.when;
 
 public class S3StorageClientTest {
     
-    private S3Client s3ClientMock;
+    private S3Client s3ClientMock;    
     private S3StorageClient s3StorageClient;
     private static final String TEST_BUCKET_NAME = "sdk-bucket";
     private static final String NON_EXISTING_TEST_BUCKET_NAME = "nonexistent-bucket";
@@ -74,21 +101,30 @@ public class S3StorageClientTest {
     private static final String SDK_ERROR_MESSAGE = "AWS SDK client error";
     private static final String TEST_KEY_NAME = "test-key";
     private static final byte[] TEST_CONTENT_BYTE_ARRAY = TEST_BUCKET_NAME.getBytes();
+    private static final String COPY_ERROR_MESSAGE_TEMPLATE = "Failed to copy object from %s/%s to %s/%s";
+    private static final String SOURCE_BUCKET = "source-bucket";
+    private static final String SOURCE_FILE = "source-file.txt";
+    private static final String DESTINATION_BUCKET = "destination-bucket";
+    private static final String DESTINATION_FILE = "destination-file.txt";
+    
     
     @BeforeEach
     void setUp() {
         s3ClientMock = mock(S3Client.class);
-        s3StorageClient = new S3StorageClient(s3ClientMock);
+        s3StorageClient = new S3StorageClient(s3ClientMock);        
     }
     
     @AfterEach
     void tearDown() {
-        reset(s3ClientMock);        
+        reset(s3ClientMock);
     }
     
-    /******************************************************************************************
-     *             public void createBucket(String bucketName) tests
-     *****************************************************************************************/
+    //////////////////////////////////////////////////////////////////////////
+    //
+    //      Unit tests for 
+    //      public void createBucket(String bucketName)
+    //
+    /////////////////////////////////////////////////////////////////////////////
     
     @Test
     void testCreateBucketSuccessfully() {
@@ -117,7 +153,7 @@ public class S3StorageClientTest {
     @Test
     void testCreateBucketInvalidInput() {
         assertThatThrownBy(() -> s3StorageClient.createBucket(null))
-                .isInstanceOf(IllegalArgumentException.class)
+            .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Bucket name must not be null or empty");
         
         assertThatThrownBy(() -> s3StorageClient.createBucket(""))
@@ -125,9 +161,12 @@ public class S3StorageClientTest {
             .hasMessageContaining("Bucket name must not be null or empty");
     }
     
-    /******************************************************************************************
-     *             public void deleteBucket(String bucketName) tests
-     *****************************************************************************************/
+    //////////////////////////////////////////////////////////////////////////
+    //
+    //      Unit tests for 
+    //      public void deleteBucket(String bucketName)
+    //
+    /////////////////////////////////////////////////////////////////////////////
     
     @Test
     void testDeleteBucketSuccessfully() {
@@ -201,10 +240,12 @@ public class S3StorageClientTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Bucket name must not be null or empty");
     }
-    
-    /******************************************************************************************
-     *             public List<String> listBuckets() tests
-     *****************************************************************************************/
+
+    //////////////////////////////////////////////////////////////////////////
+    //      Unit tests for 
+    //      public List<String> listBuckets()
+    //
+    /////////////////////////////////////////////////////////////////////////////
     
     @Test
     void testListBucketsSuccessfully() {
@@ -278,9 +319,11 @@ public class S3StorageClientTest {
         verify(s3ClientMock).listBuckets();
     }
     
-    /******************************************************************************************
-     *             public List<StorageObject> listObjects(String bucketName) tests
-     *****************************************************************************************/
+    /// //////////////////////////////////////////////////////////////////////////
+    //      Unit tests for 
+    //      public List<StorageObject> listObjects(String bucketName)
+    //
+    /////////////////////////////////////////////////////////////////////////////
     
     @Test
     void testListObjectsWithNullBucketName() {
@@ -417,9 +460,11 @@ public class S3StorageClientTest {
         
     }
     
-    /******************************************************************************************
-     *              public boolean bucketExists(String bucketName) tests
-     *****************************************************************************************/
+    /// //////////////////////////////////////////////////////////////////////////
+    //      Unit tests for 
+    //      public boolean bucketExists(String bucketName)
+    //
+    /////////////////////////////////////////////////////////////////////////////
     
     @Test
     void testBucketExists() {
@@ -485,10 +530,11 @@ public class S3StorageClientTest {
             .hasMessageContaining("Bucket name must not be null or empty");
     }
     
-    /******************************************************************************************
-     *       public void putObject(String bucketName, String key, byte[] content) tests
-     *****************************************************************************************/
-    
+    /// //////////////////////////////////////////////////////////////////////////
+    //      Unit tests for 
+    //      public void putObject(String bucketName, String key, byte[] content)
+    //
+    /////////////////////////////////////////////////////////////////////////////
     
     @Test
     void testPutObjectSuccessfully() {
@@ -561,9 +607,11 @@ public class S3StorageClientTest {
         verify(s3ClientMock).putObject(any(PutObjectRequest.class), any(RequestBody.class));
     }
     
-    /******************************************************************************************
-     *       public StorageObject getObject(String bucketName, String key) tests
-     *****************************************************************************************/
+    /// //////////////////////////////////////////////////////////////////////////
+    //      Unit tests for 
+    //      public StorageObject getObject(String bucketName, String key) tests
+    //
+    /////////////////////////////////////////////////////////////////////////////
     
     @Test
     void testGetObjectSuccessfully() throws IOException {
@@ -644,6 +692,13 @@ public class S3StorageClientTest {
             request.bucket().equals(TEST_BUCKET_NAME) && request.key().equals(TEST_KEY_NAME)));
     }
     
+    /// //////////////////////////////////////////////////////////////////////////
+    //      Unit tests for 
+    //      public void putObject(String bucketName, String key, 
+    //      InputStream content, long contentLength)
+    //
+    /////////////////////////////////////////////////////////////////////////////
+    
     
     /**
      * Tests the successful execution of the `putObject` method of the `S3StorageClient`
@@ -668,14 +723,17 @@ public class S3StorageClientTest {
     
     @Test
     void testPutObjectWithStreamSuccessfully() {
-        // Given
-        InputStream contentStream = mock(InputStream.class);
-        long contentLength = 512L;
+        
+        // Create a byte array with some test content
+        byte[] testContent = "Test content".getBytes(StandardCharsets.UTF_8);
+        InputStream contentStream = new ByteArrayInputStream(testContent);
+        long contentLength = testContent.length;
+        
         
         when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
             .thenReturn(PutObjectResponse.builder().eTag("etag789").build());
         
-        // When
+        
         s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, contentStream, contentLength);
         
         // Then
@@ -701,7 +759,7 @@ public class S3StorageClientTest {
             });
         
     }
-        
+    
     /**
      * Tests that the putObject method successfully uploads a string to the specified bucket and key.
      * <p>
@@ -715,12 +773,12 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithStringSuccessfully() {
-        // Given
+        
         String stringContent = "Sample text content";
         when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
             .thenReturn(PutObjectResponse.builder().eTag("etag456").build());
         
-        // When
+        
         s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, stringContent);
         
         // Then
@@ -769,37 +827,43 @@ public class S3StorageClientTest {
         // Test null bucket
         assertThatThrownBy(() ->
             s3StorageClient.putObject(null, TEST_KEY_NAME, contentStream, 512L))
-            .isInstanceOf(IllegalArgumentException.class)
+            .isInstanceOf(S3OperationException.class)
+            .hasCauseInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Bucket name must not be null or empty");
         
         // Test an empty bucket
         assertThatThrownBy(() ->
             s3StorageClient.putObject("", TEST_KEY_NAME, contentStream, 512L))
-            .isInstanceOf(IllegalArgumentException.class)
+            .isInstanceOf(S3OperationException.class)
+            .hasCauseInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Bucket name must not be null or empty");
         
         // Test null key
         assertThatThrownBy(() ->
             s3StorageClient.putObject(TEST_BUCKET_NAME, null, contentStream, 512L))
-            .isInstanceOf(IllegalArgumentException.class)
+            .isInstanceOf(S3OperationException.class)
+            .hasCauseInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Key must not be null or empty");
         
         // Test null stream
         assertThatThrownBy(() ->
             s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, null, 512L))
-            .isInstanceOf(IllegalArgumentException.class)
+            .isInstanceOf(S3OperationException.class)
+            .hasCauseInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("Content must not be null");
         
         // Test negative content length
         assertThatThrownBy(() ->
             s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, contentStream, -1L))
-            .isInstanceOf(IllegalArgumentException.class)
+            .isInstanceOf(S3OperationException.class)
+            .hasCauseInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining(CONTENT_LENGTH_VALIDATION_MESSAGE);
         
         // Test content length > Integer.MAX
         assertThatThrownBy(() ->
             s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, contentStream, 2147483648L))
-            .isInstanceOf(IllegalArgumentException.class)
+            .isInstanceOf(S3OperationException.class)
+            .hasCauseInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining(format(CONTENT_LENGTH_EXCEEDED_VALIDATION_MESSAGE, Integer.MAX_VALUE));
         
         verifyNoInteractions(s3ClientMock);
@@ -826,7 +890,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamSdkClientException() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -838,7 +902,7 @@ public class S3StorageClientTest {
                 .cause(new IOException("Network error"))
                 .build());
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(S3OperationException.class)
             .hasMessageContaining(errorMessage)
@@ -894,7 +958,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamMultipleSdkClientExceptions() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         long contentLength = content.length;
         
@@ -977,7 +1041,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamSdkClientExceptionWithRetry() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         long contentLength = content.length;
         AtomicInteger attempts = new AtomicInteger(0);
@@ -994,7 +1058,7 @@ public class S3StorageClientTest {
                 return PutObjectResponse.builder().eTag("etag456").build();
             });
         
-        // When: Manually simulate retry logic *in the test*
+        // Manually simulate retry logic *in the test*
         int maxRetries = 3;
         int attempt = 0;
         SdkClientException lastException = null;
@@ -1044,20 +1108,22 @@ public class S3StorageClientTest {
     
     @Test
     void testPutObjectWithClosedInputStream() throws IOException {
-        // Given
+        
         Path tempFile = Files.createTempFile("test-content-", ".txt");
         Files.write(tempFile, "Sample text content".getBytes());
         FileInputStream inputStream = new FileInputStream(tempFile.toFile());
         long contentLength = Files.size(tempFile);
         
         try {
-            inputStream.close(); // the java.nio.CrossChannelException gets thrown with null message
+            inputStream.close(); // the java.nio.CrossChannelException gets thrown with a null message
             
-            // When/Then
+            
             assertThatThrownBy(() ->
                 s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
                 .isInstanceOf(S3OperationException.class)
-                .hasCauseInstanceOf(IOException.class);
+                .hasCauseInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Input stream is closed or empty");
+            ;
         } finally {
             Files.deleteIfExists(tempFile);
         }
@@ -1081,7 +1147,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamBasicS3Exception() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1093,7 +1159,7 @@ public class S3StorageClientTest {
                 .statusCode(403)
                 .build());
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(S3OperationException.class)
             .hasMessageContaining(errorMessage)
@@ -1132,7 +1198,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamMultipleS3Exceptions() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         long contentLength = content.length;
         
@@ -1217,7 +1283,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamS3ExceptionWithRequestId() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1230,7 +1296,7 @@ public class S3StorageClientTest {
                 .requestId(requestId)
                 .build());
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(S3OperationException.class)
             .hasCauseInstanceOf(S3Exception.class)
@@ -1275,7 +1341,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamS3ExceptionWithExtendedRequestId() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1288,7 +1354,7 @@ public class S3StorageClientTest {
                 .extendedRequestId(extendedRequestId)
                 .build());
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(S3OperationException.class)
             .hasCauseInstanceOf(S3Exception.class)
@@ -1332,7 +1398,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamS3ExceptionWithErrorResponseDetails() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1357,7 +1423,7 @@ public class S3StorageClientTest {
                     .build())
                 .build());
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(S3OperationException.class)
             .hasCauseInstanceOf(S3Exception.class)
@@ -1389,7 +1455,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamS3ExceptionRetryableError() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1411,7 +1477,7 @@ public class S3StorageClientTest {
                 }
             });
         
-        // When
+        
         try {
             s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength);
             
@@ -1453,7 +1519,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamRuntimeException() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1462,7 +1528,7 @@ public class S3StorageClientTest {
         when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
             .thenThrow(new RuntimeException(errorMessage));
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(S3OperationException.class)
             .hasMessage(errorMessage);
@@ -1496,7 +1562,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamNullPointerException() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1504,7 +1570,7 @@ public class S3StorageClientTest {
         when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
             .thenThrow(new NullPointerException("Null reference"));
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(S3OperationException.class)
             .hasMessage("Null reference")
@@ -1535,7 +1601,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamOutOfMemoryError() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1543,7 +1609,7 @@ public class S3StorageClientTest {
         when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
             .thenThrow(new OutOfMemoryError("Memory exceeded"));
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(OutOfMemoryError.class)
             .hasMessage("Memory exceeded");
@@ -1574,7 +1640,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamInterruptedException() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1585,7 +1651,7 @@ public class S3StorageClientTest {
                 throw new InterruptedException("Operation interrupted");
             });
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(RuntimeException.class)
             .hasMessageContaining("Operation interrupted")
@@ -1612,7 +1678,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamNestedExceptions() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1623,7 +1689,7 @@ public class S3StorageClientTest {
         when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
             .thenThrow(runtimeException);
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(RuntimeException.class)
             .hasMessage("Runtime Error")
@@ -1654,7 +1720,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamCustomException() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1668,7 +1734,7 @@ public class S3StorageClientTest {
         when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
             .thenThrow(new RuntimeException(new CustomException("Custom error")));
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(RuntimeException.class)
             .hasCauseInstanceOf(CustomException.class)
@@ -1701,7 +1767,7 @@ public class S3StorageClientTest {
      */
     @Test
     void testPutObjectWithInputStreamConcurrentModification() {
-        // Given
+        
         byte[] content = "Sample text content".getBytes();
         InputStream inputStream = new ByteArrayInputStream(content);
         long contentLength = content.length;
@@ -1709,28 +1775,948 @@ public class S3StorageClientTest {
         when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
             .thenThrow(new ConcurrentModificationException("Concurrent modification"));
         
-        // When/Then
+        
         assertThatThrownBy(() -> s3StorageClient.putObject(TEST_BUCKET_NAME, TEST_KEY_NAME, inputStream, contentLength))
             .isInstanceOf(S3OperationException.class)
             .hasMessage("Concurrent modification")
             .hasCauseInstanceOf(ConcurrentModificationException.class);
     }
     
+    /// //////////////////////////////////////////////////////////////////////////
+    //
+    //      Parameterized unit tests for 
+    //      public String getContent(String bucket, String fileName, Charset charset)
+    //
+    // ///////////////////////////////////////////////////////////////////////////
+    
+    @ParameterizedTest(name = "[{index}] bucket={0}, fileName={1}, charset={2}")
+    @MethodSource("provideValidParameters")
+    void shouldRetrieveContentSuccessfully(String bucket, String fileName, Charset charset, String expectedContent) {
+        
+        @SuppressWarnings("unchecked")        
+        ResponseBytes<GetObjectResponse> response = mock(ResponseBytes.class);
+        
+        when(response.asString(charset)).thenReturn(expectedContent);
+        
+        when(s3ClientMock.getObject(
+            any(GetObjectRequest.class),
+            ArgumentMatchers.<ResponseTransformer<GetObjectResponse, Object>>any()
+        )).thenReturn(response);
+        
+        String actualContent = s3StorageClient.getContent(bucket, fileName, charset);
+        
+        assertThat(actualContent)
+            .isNotNull()
+            .isEqualTo(expectedContent);
+    }
+    
+    @ParameterizedTest(name = "[{index}] bucket={0}, fileName={1}, charset={2}")
+    @MethodSource("provideInvalidParameters")
+    void shouldThrowIllegalArgumentExceptionForInvalidParameters(
+        String bucket, String fileName, Charset charset, String expectedMessage) {
+        assertThatThrownBy(() -> s3StorageClient.getContent(bucket, fileName, charset))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage(expectedMessage);
+    }
+    
+    @ParameterizedTest(name = "[{index}] statusCode={0}, errorCode={1}, errorMessage={2}")
+    @MethodSource("s3ExceptionParameters")
+    void shouldThrowS3OperationExceptionForS3Errors(
+        int statusCode, String errorCode, String errorMessage) {
+        S3Exception s3Exception = (S3Exception) S3Exception.builder()
+            .statusCode(statusCode)
+            .awsErrorDetails(AwsErrorDetails.builder()
+                .errorCode(errorCode)
+                .errorMessage(errorMessage)
+                .serviceName("S3")
+                .build())
+            .message(errorMessage)
+            .requestId("test-request-id")
+            .statusCode(statusCode)
+            .build();
+        
+        when(s3ClientMock.getObject(
+            any(GetObjectRequest.class),
+            ArgumentMatchers.<ResponseTransformer<GetObjectResponse, Object>>any()
+        )).thenThrow(s3Exception);
+        
+        assertThatThrownBy(() -> s3StorageClient.getContent("bucket", "file.txt", StandardCharsets.UTF_8))
+            .isInstanceOf(S3OperationException.class)
+            .hasMessage(errorMessage)
+            .hasCauseInstanceOf(S3Exception.class)
+            .satisfies(thrown -> {
+                S3Exception exception = (S3Exception) thrown.getCause();
+                assertThat(exception.statusCode()).isEqualTo(statusCode);
+                assertThat(exception.awsErrorDetails().errorCode()).isEqualTo(errorCode);
+                assertThat(exception.awsErrorDetails().errorMessage()).isEqualTo(errorMessage);
+            });
+    }
+    
+    @ParameterizedTest(name = "[{index}] errorMessage={0}")
+    @MethodSource("sdkClientExceptionParameters")
+    void shouldThrowS3OperationExceptionForSdkClientErrors(String errorMessage) {
+        SdkClientException sdkException = SdkClientException.builder()
+            .message(errorMessage)
+            .build();
+        
+        when(s3ClientMock.getObject(
+            any(GetObjectRequest.class),
+            ArgumentMatchers.<ResponseTransformer<GetObjectResponse, Object>>any()
+        )).thenThrow(sdkException);
+        
+        assertThatThrownBy(() -> s3StorageClient.getContent("bucket", "file.txt", StandardCharsets.UTF_8))
+            .isInstanceOf(S3OperationException.class)
+            .hasMessage(errorMessage)
+            .hasCauseInstanceOf(SdkClientException.class);
+    }
+    
+    @ParameterizedTest(name = "[{index}] errorMessage={1}")
+    @MethodSource("runtimeExceptionParameters")
+    void shouldThrowS3OperationExceptionForRuntimeErrors(RuntimeException exception,
+                                                         String errorMessage) {
+        
+        when(s3ClientMock.getObject(
+            any(GetObjectRequest.class),
+            ArgumentMatchers.<ResponseTransformer<GetObjectResponse, Object>>any()
+        )).thenThrow(exception);
+        
+        assertThatThrownBy(() -> s3StorageClient.getContent("bucket", "file.txt", StandardCharsets.UTF_8))
+            .isInstanceOf(S3OperationException.class)
+            .hasMessage(errorMessage)
+            .hasCauseInstanceOf(RuntimeException.class);
+    }
+    
+    private static Stream<Arguments> provideValidParameters() {
+        return Stream.of(
+            Arguments.of("test-bucket", "test.txt", StandardCharsets.UTF_8, "Hello World"),
+            Arguments.of("my-bucket", "data.json", StandardCharsets.UTF_8, "{}"),
+            Arguments.of("logs", "app.log", StandardCharsets.UTF_8, "2024-03-21 INFO Starting application")
+        );
+    }
+    
+    private static Stream<Arguments> provideInvalidParameters() {
+        return Stream.of(
+            Arguments.of(null, "file.txt", StandardCharsets.UTF_8, "Bucket name must not be null or empty"),
+            Arguments.of("", "file.txt", StandardCharsets.UTF_8, "Bucket name must not be null or empty"),
+            Arguments.of("bucket", null, StandardCharsets.UTF_8, FILE_NAME_MUST_NOT_BE_NULL_OR_EMPTY),
+            Arguments.of("bucket", "", StandardCharsets.UTF_8, FILE_NAME_MUST_NOT_BE_NULL_OR_EMPTY),
+            Arguments.of("bucket", "file.txt", null, "Charset must not be null")
+        );
+    }
+    
+    @Test
+    void shouldThrowS3OperationExceptionForNoSuchKey() {
+        NoSuchKeyException noSuchKeyException = NoSuchKeyException.builder()
+            .statusCode(404)
+            .awsErrorDetails(AwsErrorDetails.builder()
+                .errorCode("NoSuchKey")
+                .errorMessage("The specified key does not exist")
+                .serviceName("S3")
+                .build())
+            .message("The specified key does not exist")
+            .requestId("test-request-id")
+            .build();
+        
+        when(s3ClientMock.getObject(
+            any(GetObjectRequest.class),
+            ArgumentMatchers.<ResponseTransformer<GetObjectResponse, Object>>any()
+        )).thenThrow(noSuchKeyException);
+        
+        assertThatThrownBy(() -> s3StorageClient.getContent("bucket", "nonexistent.txt", StandardCharsets.UTF_8))
+            .isInstanceOf(S3OperationException.class)
+            .hasMessageContaining("The specified key does not exist")
+            .hasCauseInstanceOf(NoSuchKeyException.class);
+    }
     
     
+    /// //////////////////////////////////////////////////////////////////////////
+    //
+    //      Parameterized unit tests for 
+    //      public void putObject(String bucketName, String key, File file)
+    //
+    // ///////////////////////////////////////////////////////////////////////////
+    
+    /**
+     * Provides a stream of valid input parameters for testing purposes.
+     *
+     * @return a Stream of Arguments representing valid input combinations including
+     *         bucket names, file keys, and descriptions of the input.
+     */
     
     
+    private static Stream<Arguments> validInputParameters() {
+        return Stream.of(
+            Arguments.of("test-bucket", "test/key.txt", "Valid standard input"),
+            Arguments.of("my.bucket.com", "path/to/file.pdf", "Valid bucket with dots"),
+            Arguments.of("bucket-123", "key-with-dashes.xml", "Valid input with dashes"),
+            Arguments.of("bucket_name", "nested/path/file.json", "Valid input with underscore"),
+            Arguments.of("bucket", "特殊文字.txt", "Valid input with unicode characters")
+        );
+    }
+    
+    /**
+     * Provides a stream of invalid input parameter cases for testing. Each case includes a combination
+     * of bucket name, key, file name, and a description of why the combination is considered invalid.
+     *
+     * @return a stream of arguments where each argument represents a test case with invalid input parameters.
+     */
+    private static Stream<Arguments> invalidInputParameters() {
+        return Stream.of(
+            Arguments.of(null, "test-key", "valid-file", "Null bucket name"),
+            Arguments.of("", "test-key", "valid-file", "Empty bucket name"),
+            Arguments.of("  ", "test-key", "valid-file", "Blank bucket name"),
+            Arguments.of("test-bucket", null, "valid-file", "Null key"),
+            Arguments.of("test-bucket", "", "valid-file", "Empty key"),
+            Arguments.of("test-bucket", "  ", "valid-file", "Blank key"),
+            Arguments.of("test-bucket", "test-key", null, "Null file")
+        );
+    }
+    
+    /**
+     * Provides a stream of arguments representing various S3 exception scenarios.
+     * Each argument includes the HTTP status code, error code, error message, and whether the error indicates a retryable condition.
+     *
+     * @return a stream of arguments, where each argument consists of:
+     *         - HTTP status code (int): The HTTP status code associated with the exception.
+     *         - Error code (String): The specific error code returned by S3.
+     *         - Error message (String): A descriptive message for the error.
+     *         - Retry indicator (boolean): Whether the operation can be retried for this error.
+     */
+    private static Stream<Arguments> s3ExceptionParameters() {
+        return Stream.of(
+            Arguments.of(400, "InvalidBucketName", "The specified bucket is not valid", false),
+            Arguments.of(403, "AccessDenied", "Access Denied", false),
+            Arguments.of(404, "NoSuchBucket", "The specified bucket does not exist", false),
+            Arguments.of(500, "InternalError", "We encountered an internal error. Please try again.", true),
+            Arguments.of(503, "SlowDown", "Please reduce your request rate", true),
+            Arguments.of(404, "NoSuchKey", "The specified key does not exist", false),
+            Arguments.of(503, "ServiceUnavailable", "Service is currently unavailable", true),
+            Arguments.of(400, "BadRequest", "Invalid request parameters", false)
+        );
+    }
+    
+    /**
+     * Provides a stream of arguments representing various SDK client exception scenarios.
+     *
+     * @return A stream of arguments where each argument contains a description of the exception
+     *         type and its associated error message.
+     */
+    private static Stream<Arguments> sdkClientExceptionParameters() {
+        return Stream.of(
+            Arguments.of("ConnectionTimeout", "Connection timed out after 10000 milliseconds"),
+            Arguments.of("RequestTimeout", "Request timed out after 30 seconds"),
+            Arguments.of("SocketException", "Socket closed during transmission"),
+            Arguments.of("SSLHandshakeFailure", "SSL handshake failed during request"),
+            Arguments.of("Connection reset", "Connection was reset"),
+            Arguments.of("NetworkError", "Failed to connect to service endpoint"),
+            Arguments.of("Unknown host", "Failed to resolve host")
+        );
+    }
+    
+    /**
+     * Provides a stream of arguments where each argument consists of a RuntimeException instance
+     * and its corresponding message. This is used for parameterized tests 
+     *
+     * @return a stream of {@link Arguments}, each containing a RuntimeException and its corresponding message
+     */
+    private static Stream<Arguments> runtimeExceptionParameters() {
+        return Stream.of(
+            Arguments.of(new IllegalStateException("Invalid state"), "Invalid state"),
+            Arguments.of(new UnsupportedOperationException("Operation not supported"), "Operation not supported"),
+            Arguments.of(new NullPointerException("Null value encountered"), "Null value encountered"),
+            Arguments.of(new SecurityException("Security violation"), "Security violation"),
+            Arguments.of(new ConcurrentModificationException("Concurrent Modification"), "Concurrent Modification"),
+            Arguments.of(new IllegalArgumentException("Invalid argument"), "Invalid argument")
+        );
+    }
+    
+    /**
+     * Tests the {@code putObject} method with valid inputs to ensure correct behavior.
+     *
+     * @param bucketName     the name of the S3 bucket where the object will be stored
+     * @param key            the key under which the object will be stored
+     * @param testDescription a description of the test case
+     * @throws IOException if an I/O error occurs during the setup or execution of the test
+     */
+    @ParameterizedTest(name = "[{index}] {2}")
+    @MethodSource("validInputParameters")    
+    void putObject_ValidInput(String bucketName, 
+                              String key,                              
+                              String testDescription) throws IOException {
+        
+        Path tempDir = Files.createTempDirectory("test");
+        try {            
+            File testFile = tempDir.resolve("test-file.txt").toFile();
+            Files.writeString(testFile.toPath(), "test content");
+            PutObjectResponse mockResponse = PutObjectResponse.builder()
+                .eTag("test-etag")
+                .build();
+            when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
+                .thenReturn(mockResponse);
+            
+            assertThat(testFile).exists();
+            assertThat(testFile).canRead();
+            assertThat(bucketName).isNotEmpty();
+            assertThat(key).isNotEmpty();
+            
+            assertThatCode(() -> {
+                s3StorageClient.putObject(bucketName, key, testFile);
+            }).doesNotThrowAnyException();
+            
+            verify(s3ClientMock).putObject(
+                argThat((PutObjectRequest request) -> request.bucket().equals(bucketName) && request.key().equals(key)),
+                any(RequestBody.class)
+            );
+        } finally {
+            // Clean up the temporary directory
+            FileUtils.deleteDirectory(tempDir.toFile());
+        }
+    }
+    
+    /**
+     * Tests the {@code putObject} method in scenarios where invalid inputs are provided.
+     * The method asserts that an appropriate {@link IllegalArgumentException} is thrown
+     * for invalid bucket names, keys, or file inputs.
+     *
+     * @param bucketName      the name of the S3 bucket; can be null or blank to test invalid inputs
+     * @param key             the object key within the bucket; can be null or blank to test invalid inputs
+     * @param fileName        the name of the file to be uploaded; can be null to test missing or invalid file inputs
+     * @param testDescription a description of the test case used for better readability of parameterized tests
+     * @throws IOException if an I/O error occurs during the test setup or cleanup
+     */
+    @ParameterizedTest(name = "[{index}] {3}")
+    @MethodSource("invalidInputParameters")    
+    void putObject_InvalidInput(String bucketName,
+                                String key,
+                                String fileName,  
+                                String testDescription) throws IOException {
+        
+        Path tempDir = Files.createTempDirectory("test");
+        File testFile = null;
+        try {
+            if(fileName != null) {
+                testFile = tempDir.resolve(fileName).toFile();
+                Files.writeString(testFile.toPath(), "test content");
+            }
+            final File finalTestFile = testFile; // Create final variable for lambda
+            
+            assertThatThrownBy(() -> s3StorageClient.putObject(bucketName, key, finalTestFile))
+                .isInstanceOf(IllegalArgumentException.class)
+                .matches(e -> {
+                    String message = e.getMessage();
+                    if (bucketName == null || bucketName.isBlank()) {
+                        return message.contains("Bucket name must not be null or empty");
+                    } else if (key == null || key.isBlank()) {
+                        return message.contains("Key must not be null or empty");
+                    } else {
+                        return message.contains("File is invalid or does not exist");
+                    }
+                });
+            
+            
+            verify(s3ClientMock, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+        } finally {
+            // Clean up the temporary directory
+            FileUtils.deleteDirectory(tempDir.toFile());
+        }
+    }
     
     
+    /**
+     * Tests the behavior of the putObject method when S3 exceptions are encountered.
+     * This parametrized test verifies that the correct exception is thrown and contains
+     * the expected status code, error code, and error message.
+     *
+     * @param statusCode the HTTP status code associated with the S3 exception
+     * @param errorCode the AWS error code returned by the S3 service
+     * @param errorMessage the error message returned by the S3 service
+     * @throws IOException if an I/O error occurs during the test setup or cleanup
+     */
+    @ParameterizedTest(name = "[{index}] {1}")
+    @MethodSource("s3ExceptionParameters")    
+    void putObject_S3Exceptions(int statusCode, 
+                                String errorCode, 
+                                String errorMessage) throws IOException {
+        
+        Path tempDir = Files.createTempDirectory("test");
+        try {
+            File testFile = tempDir.resolve("test-file.txt").toFile();
+            Files.writeString(testFile.toPath(), "test content");
+            S3Exception s3Exception = (S3Exception) S3Exception.builder()
+                .statusCode(statusCode)
+                .awsErrorDetails(AwsErrorDetails.builder()
+                    .errorCode(errorCode)
+                    .errorMessage(errorMessage)
+                    .build())
+                .build();
+            
+            when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
+                .thenThrow(s3Exception);
+            
+            assertThatThrownBy(() -> s3StorageClient.putObject("test-bucket", "test-key", testFile))
+                .isInstanceOf(S3OperationException.class)
+                .hasCauseInstanceOf(S3Exception.class)                
+                .satisfies(thrown -> {
+                    S3Exception cause = (S3Exception) thrown.getCause();
+                    assertThat(cause.statusCode()).isEqualTo(statusCode);
+                    assertThat(cause.awsErrorDetails().errorCode()).isEqualTo(errorCode);
+                    assertThat(cause.awsErrorDetails().errorMessage()).isEqualTo(errorMessage);
+                });
+        }finally {
+            // Clean up the temporary directory
+            FileUtils.deleteDirectory(tempDir.toFile());
+        }
+    }
+    
+    /**
+     * Tests the behavior of the {@code putObject} method in the S3 client when an {@link SdkClientException} is thrown.
+     * This method ensures the appropriate exception handling and propagation by the S3 client.
+     *
+     * @param errorMessage the error message that should be contained in the thrown {@link SdkClientException}.
+     * @throws IOException if an I/O error occurs during temporary file or directory creation or cleanup.
+     */
+    @ParameterizedTest(name = "[{index}] {0}")
+    @MethodSource("sdkClientExceptionParameters")    
+    void putObject_SdkClientExceptions(String errorMessage) throws IOException {
+        
+        Path tempDir = Files.createTempDirectory("test");
+        try {
+            File testFile = tempDir.resolve("test-file.txt").toFile();
+            Files.writeString(testFile.toPath(), "test content");
+            SdkClientException sdkException = SdkClientException.builder()
+                .message(errorMessage)
+                .build();
+            
+            when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
+                .thenThrow(sdkException);
+            
+            assertThatThrownBy(
+                () -> s3StorageClient.putObject("test-bucket", "test-key", testFile))
+                .isInstanceOf(S3OperationException.class)
+                .hasCauseInstanceOf(SdkClientException.class)                
+                .satisfies(thrown -> {
+                    SdkClientException cause = (SdkClientException) thrown.getCause();
+                    assertThat(cause.getMessage()).contains(errorMessage);
+                });
+        }finally {
+            // Clean up the temporary directory
+            FileUtils.deleteDirectory(tempDir.toFile());
+        }
+    }
+    
+    /**
+     * Tests the behavior of the `putObject` method in the `S3StorageClient` class
+     * when runtime exceptions are thrown by the S3 client. This method validates
+     * that the proper exception handling mechanism is in place, such that runtime
+     * exceptions thrown by the mock S3 client are wrapped in an `S3OperationException`
+     * and properly propagated.
+     *
+     * @param exception the runtime exception that is expected to be thrown by the S3 client mock
+     * @param testDescription description of the test case being executed
+     * @throws IOException if an I/O error occurs during test setup or cleanup
+     */
+    @ParameterizedTest(name = "[{index}] {1}")
+    @MethodSource("runtimeExceptionParameters")
+    void putObject_RuntimeExceptions(RuntimeException exception,
+                                     String testDescription) throws IOException {
+        
+        Path tempDir = Files.createTempDirectory("test");
+        try {
+            File testFile = tempDir.resolve("test-file.txt").toFile();
+            Files.writeString(testFile.toPath(), "test content");
+            
+            when(s3ClientMock.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
+                .thenThrow(exception);
+            
+            assertThatThrownBy(() -> s3StorageClient.putObject("test-bucket", "test-key", testFile))
+                .isInstanceOf(S3OperationException.class)
+                .hasCauseInstanceOf(exception.getClass())                
+                .satisfies(thrown -> {
+                    Exception cause = (Exception) thrown.getCause();
+                    assertThat(cause.getMessage()).isEqualTo(exception.getMessage());
+                });
+        } finally {
+            // Clean up the temporary directory  
+            FileUtils.deleteDirectory(tempDir.toFile());
+        }
+    }
+    
+    /**
+     * Tests the behavior of the putObject method when attempting to upload a non-existent file.
+     *
+     * @param bucketName the name of the S3 bucket where the object is to be uploaded
+     * @param key the key under which the object will be stored in the S3 bucket
+     * @param testDescription a description of the test case
+     */
+    @ParameterizedTest(name = "[{index}] {2}")
+    @MethodSource("validInputParameters")    
+    void putObject_NonExistentFile(String bucketName, 
+                                   String key, 
+                                   String testDescription) {
+        File nonExistentFile = new File("non-existent-file.txt");
+        
+        assertThatThrownBy(() -> s3StorageClient.putObject(bucketName, key, nonExistentFile))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("File is invalid or does not exist");
+        
+        verify(s3ClientMock, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+    
+    /// //////////////////////////////////////////////////////////////////////////
+    //
+    //      Parameterized unit tests for 
+    //      public boolean copyObject(String srcBucket, String srcFileName, 
+    //                                  String dstBucket, String dstFileName)
+    //
+     /////////////////////////////////////////////////////////////////////////////
     
     
+    /**
+     * Provides a stream of arguments representing valid parameters for copy operations.
+     * Each argument set includes a source bucket name, source file name, destination bucket name, 
+     * and destination file name.
+     *
+     * @return a Stream of Arguments containing valid copy operation parameters
+     */
+    private static Stream<Arguments> validCopyParameters() {
+        return Stream.of(
+            Arguments.of("source-bucket", "source-file.txt", "dest-bucket", "dest-file.txt","Copy text file from source-bucket to dest-bucket"),
+            Arguments.of("bucket1", "file1.pdf", "bucket2", "file2.pdf","Copy PDF file from bucket1 to bucket2"),
+            Arguments.of("test-bucket", "path/to/file.txt", "backup-bucket", "archived/file.txt", "Copy text file from test-bucket to backup-bucket in the archived directory")
+        );
+    }
     
+    /**
+     * Provides a stream of invalid parameters for copying files, including 
+     * cases where required values (e.g., source bucket, source file name, destination 
+     * bucket, or destination file name) are null, blank, or empty. Each argument set 
+     * includes the invalid parameters and the corresponding error message explaining 
+     * why the parameters are invalid.
+     *
+     * @return a stream of {@code Arguments} containing invalid parameter combinations
+     *         and associated error messages.
+     */
+    private static Stream<Arguments> invalidCopyParameters() {
+        return Stream.of(
+            Arguments.of(null, "file.txt", "dest-bucket", "dest.txt", "Source bucket must not be null or blank"),
+            Arguments.of("source-bucket", null, "dest-bucket", "dest.txt", "Source file name must not be null or blank"),
+            Arguments.of("source-bucket", "file.txt", null, "dest.txt", "Destination bucket must not be null or blank"),
+            Arguments.of("source-bucket", "file.txt", "dest-bucket", null, "Destination file name must not be null or blank"),
+            Arguments.of("", "file.txt", "dest-bucket", "dest.txt", "Source bucket must not be null or blank"),
+            Arguments.of("source-bucket", "", "dest-bucket", "dest.txt", "Source file name must not be null or blank"),
+            Arguments.of("source-bucket", "file.txt", "", "dest.txt", "Destination bucket must not be null or blank"),
+            Arguments.of("source-bucket", "file.txt", "dest-bucket", "", "Destination file name must not be null or blank"),
+            Arguments.of("source-bucket", "file.txt", "dest-bucket", "   ", "Destination file name must not be null or blank")
+        );
+    }
     
+    /**
+     * Tests the {@code copyObject} method to ensure that it successfully copies an object when valid parameters are provided.
+     *
+     * @param srcBucket the name of the source bucket where the object is located
+     * @param srcFileName the key (name) of the file in the source bucket to be copied
+     * @param dstBucket the name of the destination bucket where the object will be copied to
+     * @param dstFileName the key (name) of the file in the destination bucket to be created
+     */
+    @ParameterizedTest(name = "[{index}] {4}")
+    @MethodSource("validCopyParameters")
+    void copyObject_ValidParameters_SuccessfulCopy_ReturnsTrue(String srcBucket,
+                                                               String srcFileName,
+                                                               String dstBucket,
+                                                               String dstFileName,
+                                                               String testDescription) {
+        
+        CopyObjectResponse mockResponse = CopyObjectResponse.builder()
+            .copyObjectResult(CopyObjectResult.builder()
+                .eTag("test-etag")
+                .build())
+            .build();
+        when(s3ClientMock.copyObject(any(CopyObjectRequest.class))).thenReturn(mockResponse);
+        
+        
+        boolean result = s3StorageClient.copyObject(srcBucket, srcFileName, dstBucket, dstFileName);
+        
+        // Then
+        assertThat(result).isTrue();
+        verify(s3ClientMock).copyObject( argThat((CopyObjectRequest request) ->
+            request.sourceBucket().equals(srcBucket) &&
+                request.sourceKey().equals(srcFileName) &&
+                request.destinationBucket().equals(dstBucket) &&
+                request.destinationKey().equals(dstFileName)
+        ));
+    }
     
+    /**
+     * Tests the behavior of the method {@code copyObject} when called with invalid parameters.
+     * Verifies that an {@link IllegalArgumentException} is thrown with the expected message
+     * and no copy operation is performed on the S3 client.
+     *
+     * @param srcBucket        the source bucket name, expected to be non-null and non-empty
+     * @param srcFileName      the source file name within the source bucket, expected to be non-null and non-empty
+     * @param dstBucket        the destination bucket name, expected to be non-null and non-empty
+     * @param dstFileName      the destination file name within the destination bucket, expected to be non-null and non-empty
+     * @param expectedMessage  the expected exception message when invalid parameters are passed
+     */
+    @ParameterizedTest(name = "[{index}] {4}")
+    @MethodSource("invalidCopyParameters")
+    void copyObject_InvalidParameters_ThrowsIllegalArgumentException(String srcBucket,
+                                                                     String srcFileName,
+                                                                     String dstBucket,
+                                                                     String dstFileName,
+                                                                     String expectedMessage) {
+        
+        assertThatThrownBy(() ->
+            s3StorageClient.copyObject(srcBucket, srcFileName, dstBucket, dstFileName))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage(expectedMessage);
+        
+        verify(s3ClientMock, never()).copyObject(any(CopyObjectRequest.class));
+    }
     
+    /**
+     * Tests the behavior of the copyObject operation in scenarios where S3 exceptions occur
+     * and ensures that they are properly handled.
+     *
+     * @param statusCode the HTTP status code associated with the S3 exception
+     * @param errorCode the error code returned by S3 for the exception
+     * @param errorMessage the error message returned by S3 for the exception
+     * @param isRetryable a flag indicating whether the exception should result in a 
+     *                    thrown {@code S3OperationException} or simply cause the copy operation to fail
+     */
+    @ParameterizedTest(name = "[{index}] {1}")
+    @MethodSource("s3ExceptionParameters")
+    void copyObject_S3Exceptions_HandledAppropriately(int statusCode,
+                                                      String errorCode,
+                                                      String errorMessage,                                                      
+                                                      boolean isRetryable) {
+        
+        S3Exception s3Exception = (S3Exception) S3Exception.builder()
+            .statusCode(statusCode)
+            .message(errorMessage)            
+            .awsErrorDetails(AwsErrorDetails.builder()
+                .errorCode(errorCode)
+                .errorMessage(errorMessage)
+                .build())
+            .build();
+        
+        when(s3ClientMock.copyObject(any(CopyObjectRequest.class))).thenThrow(s3Exception);
+        
+        if (isRetryable) {
+            
+            assertThatThrownBy(() ->
+                s3StorageClient.copyObject(SOURCE_BUCKET, SOURCE_FILE,
+                    DESTINATION_BUCKET, DESTINATION_FILE))
+                .isInstanceOf(S3OperationException.class)
+                .hasCause(s3Exception)
+                .hasMessage(errorMessage)
+                .satisfies(thrown -> {
+                    S3Exception cause = (S3Exception) thrown.getCause();
+                    assertThat(cause.statusCode()).isEqualTo(statusCode);
+                    assertThat(cause.awsErrorDetails().errorCode()).isEqualTo(errorCode);
+                    assertThat(cause.awsErrorDetails().errorMessage()).isEqualTo(errorMessage);
+                });
+        } else {
+            boolean result = s3StorageClient.copyObject(SOURCE_BUCKET, SOURCE_FILE,
+                DESTINATION_BUCKET, DESTINATION_FILE);
+            assertThat(result).isFalse();
+        }
+        
+        verify(s3ClientMock).copyObject(any(CopyObjectRequest.class));
+    }
     
+    /**
+     * Tests the behavior of the copyObject method in case of an SdkClientException.
+     * Ensures that the SdkClientException is correctly wrapped and re-thrown as an S3OperationException.
+     *
+     * @param exceptionMessage the message of the SdkClientException to be simulated and tested.
+     */
+    @ParameterizedTest(name = "[{index}] {0}")
+    @MethodSource("sdkClientExceptionParameters")
+    void copyObject_SdkClientException_ThrowsS3OperationException(String exceptionMessage) {
+        
+        SdkClientException sdkException = SdkClientException.builder()
+            .message(exceptionMessage)
+            .build();
+        when(s3ClientMock.copyObject(any(CopyObjectRequest.class))).thenThrow(sdkException);
+        
+        assertThatThrownBy(() ->
+            s3StorageClient.copyObject(SOURCE_BUCKET, SOURCE_FILE,
+                DESTINATION_BUCKET, DESTINATION_FILE))
+            .isInstanceOf(S3OperationException.class)
+            .hasCause(sdkException)
+            .satisfies(thrown -> {
+                SdkClientException cause = (SdkClientException) thrown.getCause();
+                assertThat(cause.getMessage()).isEqualTo(exceptionMessage);
+            });
+        
+        verify(s3ClientMock).copyObject(any(CopyObjectRequest.class));
+    }
     
+    /**
+     * Verifies that the `copyObject` method of the `s3StorageClient` throws an `S3OperationException`
+     * when the `s3ClientMock`'s `copyObject` method encounters a `RuntimeException`.
+     *
+     * @param exception the runtime exception that the `s3ClientMock`'s `copyObject` method is expected to throw
+     * @param exceptionMessage the expected message of the runtime exception
+     */
+    @ParameterizedTest(name = "[{index}] {0}")
+    @MethodSource("runtimeExceptionParameters")
+    void copyObject_RuntimeException_ThrowsS3OperationException(RuntimeException exception,
+                                                                String exceptionMessage) {
+        
+        when(s3ClientMock.copyObject(any(CopyObjectRequest.class))).thenThrow(exception);
+        
+        assertThatThrownBy(() ->
+            s3StorageClient.copyObject(SOURCE_BUCKET, SOURCE_FILE,
+                DESTINATION_BUCKET, DESTINATION_FILE))
+            .isInstanceOf(S3OperationException.class)
+            .hasCause(exception)
+            .satisfies(thrown -> {
+                RuntimeException cause = (RuntimeException) thrown.getCause();
+                assertThat(cause.getMessage()).isEqualTo(exceptionMessage);
+                assertThat(cause).isExactlyInstanceOf(exception.getClass());
+            });
+        
+        verify(s3ClientMock).copyObject(any(CopyObjectRequest.class));
+    }
     
+    /// //////////////////////////////////////////////////////////////////////////
+    //      Parameterized unit tests for 
+    //      public String generatePresignedUrl(String bucketName, String key, Duration expiration)
+    //
+    /////////////////////////////////////////////////////////////////////////////
     
+    /**
+     * Tests the successful generation of a presigned URL using the S3Presigner class.
+     * <p>
+     * This method verifies that the `generatePresignedUrl` function of the `s3StorageClient` correctly 
+     * interacts with the Amazon S3 Presigner API to produce a valid presigned URL for the given 
+     * bucket name, object key, and expiration duration.
+     * <p>
+     * The test case validates the following:
+     * - The generated presigned URL matches the expected URL.
+     * - The `S3Presigner` instance is created and properly utilized.
+     * - The `presigner.presignGetObject` method is invoked with the appropriate parameters.
+     * - The `S3Presigner` instance is closed after use.
+     *
+     */
+    @Test
+    void testGeneratePresignedUrl_Success() throws MalformedURLException {
+        // Arrange
+        String bucketName = "test-bucket";
+        String key = "test-key";
+        Duration expiration = Duration.ofHours(1);
+        
+        URL expectedUrl = new URL("https://s3.amazonaws.com/test-bucket/test-key?presigned-params");
+        
+        PresignedGetObjectRequest presignedRequest = mock(PresignedGetObjectRequest.class);
+        when(presignedRequest.url()).thenReturn(expectedUrl);
+        
+        S3Presigner presigner = mock(S3Presigner.class);
+        when(presigner.presignGetObject(any(GetObjectPresignRequest.class)))
+            .thenReturn(presignedRequest);
+        
+        // Mock the static create() method
+        try (MockedStatic<S3Presigner> presignerStatic = Mockito.mockStatic(S3Presigner.class)) {
+            presignerStatic.when(S3Presigner::create).thenReturn(presigner);
+            
+            String result = s3StorageClient.generatePresignedUrl(bucketName, key, expiration);
+            
+            // Assert
+            assertThat(result).isEqualTo(expectedUrl.toString());
+            
+            // Verify the presigner was created and used
+            presignerStatic.verify(S3Presigner::create);
+            verify(presigner).presignGetObject(any(GetObjectPresignRequest.class));
+            verify(presigner).close();
+        }
+    }
     
-}
+/**
+ * Represents a test case for generating a URL with specific parameters.
+ * This record encapsulates the details necessary to test URL generation functionality.
+ *
+ * @param testName        The name or description of the test case.
+ * @param bucketName      The name of the bucket used in the URL.
+ * @param key             The key or path associated with the object within the bucket.
+ * @param expiration      The duration after which the generated URL will expire.
+ * @param expectedMessage The expected result or message for the test case, used for validation.
+ */
+private record GenerateUrlTestCase(
+        String testName,
+        String bucketName,
+        String key,
+        Duration expiration,
+        String expectedMessage
+    ) {}
+    
+    /**
+     * Generates a stream of test cases for testing the generation of presigned URLs.
+     * <p>
+     * The method creates several instances of GenerateUrlTestCase with various combinations 
+     * of input parameters, including bucket name, key, expiration duration, and expected validation messages. 
+     * These test cases are used to validate different scenarios such as null values, empty strings, 
+     * and invalid durations.
+     *
+     * @return a stream of GenerateUrlTestCase objects representing different test cases for presigned URL generation
+     */
+    private static Stream<GenerateUrlTestCase> generatePresignedUrlTestCases() {
+        return Stream.of(
+            new GenerateUrlTestCase(
+                "Null bucket name",
+                null,
+                "test-key",
+                Duration.ofHours(1),
+                BUCKET_NAME_VALIDATION_MESSAGE
+            ),
+            new GenerateUrlTestCase(
+                "Empty bucket name",
+                "",
+                "test-key",
+                Duration.ofHours(1),
+                BUCKET_NAME_VALIDATION_MESSAGE
+            ),
+            new GenerateUrlTestCase(
+                "Null key",
+                "test-bucket",
+                null,
+                Duration.ofHours(1),
+                KEY_VALIDATION_MESSAGE
+            ),
+            new GenerateUrlTestCase(
+                "Empty key",
+                "test-bucket",
+                "",
+                Duration.ofHours(1),
+                KEY_VALIDATION_MESSAGE
+            ),
+            new GenerateUrlTestCase(
+                "Null expiration",
+                "test-bucket",
+                "test-key",
+                null,
+                PRESIGNED_URL_EXPIRATION_VALIDATION_MESSAGE
+            ),
+            new GenerateUrlTestCase(
+                "Negative expiration",
+                "test-bucket",
+                "test-key",
+                Duration.ofHours(-1),
+                PRESIGNED_URL_EXPIRATION_VALIDATION_MESSAGE
+            ),
+            new GenerateUrlTestCase(
+                "Zero expiration",
+                "test-bucket",
+                "test-key",
+                Duration.ZERO,
+                PRESIGNED_URL_EXPIRATION_VALIDATION_MESSAGE
+            )
+        );
+    }
+    
+    /**
+     * Tests the generation of presigned URLs with invalid inputs, ensuring that the method
+     * throws an {@code IllegalArgumentException} with the expected error message.
+     *
+     * @param testCase the test case object containing bucket name, key, expiration, 
+     *                 and expected exception message for the invalid input scenarios
+     */
+    @ParameterizedTest(name = "Generate presigned URL - {0}")
+    @MethodSource("generatePresignedUrlTestCases")
+    void testGeneratePresignedUrlInvalidInputs(GenerateUrlTestCase testCase) {
+        assertThatThrownBy(() ->
+            s3StorageClient.generatePresignedUrl(
+                testCase.bucketName(),
+                testCase.key(),
+                testCase.expiration()
+            ))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage(testCase.expectedMessage());
+    }
+
+/**
+ * Tests the handling of `S3Exception` when generating a presigned URL for an S3 object.
+ * <p>
+ * This method verifies the behavior of the `generatePresignedUrl` functionality in cases
+ * where the S3 SDK fails to generate a presigned URL and throws an `S3Exception`.
+ * <p>
+ * It ensures that the correct exception (`S3OperationException`) is thrown by the method
+ * under test and that this exception properly wraps the underlying `S3Exception`. Additionally,
+ * it checks that resources, such as the `S3Presigner` instance, are properly closed.
+ * <p>
+ * The test is considered successful if:
+ * - An `S3OperationException` is thrown.
+ * - The thrown exception has an `S3Exception` as its cause.
+ * - The `S3Exception` contains the appropriate error message.
+ * - The `S3Presigner` instance is properly closed after use.
+ */
+@Test
+    void testGeneratePresignedUrl_S3Exception() {
+        
+        String bucketName = "test-bucket";
+        String key = "test-key";
+        Duration expiration = Duration.ofHours(1);
+        
+        S3Presigner presigner = mock(S3Presigner.class);
+        when(presigner.presignGetObject(any(GetObjectPresignRequest.class)))
+            .thenThrow(S3Exception.builder().message("Failed to generate presigned URL").build());
+        
+        try (MockedStatic<S3Presigner> presignerStatic = Mockito.mockStatic(S3Presigner.class)) {
+            presignerStatic.when(S3Presigner::create).thenReturn(presigner);
+                        
+            assertThatThrownBy(() ->
+                s3StorageClient.generatePresignedUrl(bucketName, key, expiration))
+                .isInstanceOf(S3OperationException.class)
+                .hasCauseInstanceOf(S3Exception.class)
+                .hasMessage("Failed to generate presigned URL");
+            
+            verify(presigner).close();
+        }
+    }
+    
+    /**
+     * Unit test for the method `generatePresignedUrl` in the `s3StorageClient` class.
+     * This test validates the behavior when a `RuntimeException` is thrown during 
+     * the presigned URL generation process.
+     * <p>
+     * The test:
+     * - Mocks the `S3Presigner` class to simulate a presigned URL generation.
+     * - Configures the mocked `S3Presigner` to throw a `RuntimeException` with a specific
+     *   error message ("Connection time out") when attempting to presign the object request.
+     * - Verifies that the `generatePresignedUrl` method in the `s3StorageClient` correctly
+     *   throws an `S3OperationException` when a `RuntimeException` occurs.
+     * - Ensures that the thrown `S3OperationException` contains the expected cause
+     *   and error message details.
+     * <p>
+     * Exception handling and the integration of the presigned URL generation logic
+     * are tested under failure conditions.
+     *
+     * @throws MalformedURLException if there is an error constructing a URL.
+     */
+    @Test
+    void testGeneratePresignedUrl_RuntimeException() throws MalformedURLException {
+        // Arrange
+        String bucketName = "test-bucket";
+        String key = "test-key";
+        Duration expiration = Duration.ofHours(1);
+        
+        URL expectedUrl = new URL("https://s3.amazonaws.com/test-bucket/test-key");
+        PresignedGetObjectRequest presignedRequest = mock(PresignedGetObjectRequest.class);
+        when(presignedRequest.url()).thenReturn(expectedUrl);
+        
+        S3Presigner presigner = mock(S3Presigner.class);
+        when(presigner.presignGetObject(any(GetObjectPresignRequest.class)))
+            .thenThrow(new RuntimeException("Connection time out"));
+        
+        try (MockedStatic<S3Presigner> presignerStatic = Mockito.mockStatic(S3Presigner.class)) {
+            presignerStatic.when(S3Presigner::create).thenReturn(presigner);
+            
+            assertThatThrownBy(() ->
+                s3StorageClient.generatePresignedUrl(bucketName, key, expiration))
+                .isInstanceOf(S3OperationException.class)
+                .hasCauseInstanceOf(RuntimeException.class)
+                .hasMessage("Connection time out");
+        }
+    }
+    
+} // EOF
