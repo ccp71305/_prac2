@@ -8,8 +8,13 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
+
+#### OWASP Issuess - ION-12343 (v1.R.01.016)
+1. upgarded the dropwizard version from 4.0.10 to 4.0.13
+
 #### RUM Config API excluded from Authentication 
 1. ION-12166 RUM Config API excluded from Authentication. - version(v1.R.01.015)
+
 #### Cross-Origin Resource Sharing Policy ION-10716
 1. Fixed the Cross-Origin Resource Sharing Policy Filter. - version(v1.R.01.014)
 
