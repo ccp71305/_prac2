@@ -1,4 +1,4 @@
-package com.inttra.mercury.cloudsdk.storage.service;
+package com.inttra.mercury.cloudsdk.storage.impl;
 
 import com.inttra.mercury.cloudsdk.storage.exception.S3OperationException;
 import lombok.extern.slf4j.Slf4j;

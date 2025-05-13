@@ -1,4 +1,4 @@
-package com.inttra.mercury.cloudsdk.storage.service;
+package com.inttra.mercury.cloudsdk.storage.api;
 
 import java.io.InputStream;
 import java.time.Instant;

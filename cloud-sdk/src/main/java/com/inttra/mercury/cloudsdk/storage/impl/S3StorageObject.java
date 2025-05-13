@@ -1,6 +1,6 @@
-package com.inttra.mercury.cloudsdk.storage.service.client;
+package com.inttra.mercury.cloudsdk.storage.impl;
 
-import com.inttra.mercury.cloudsdk.storage.service.StorageObject;
+import com.inttra.mercury.cloudsdk.storage.api.StorageObject;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Object;

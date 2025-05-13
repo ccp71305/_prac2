@@ -1,14 +1,12 @@
-package com.inttra.mercury.cloudsdk.service.client;
+package com.inttra.mercury.cloudsdk.storage.impl;
 
 import com.inttra.mercury.cloudsdk.storage.exception.S3OperationException;
-import com.inttra.mercury.cloudsdk.storage.service.client.S3StorageClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.core.exception.SdkClientException;
@@ -18,8 +16,8 @@ import software.amazon.awssdk.services.s3.model.*;
 import java.util.ConcurrentModificationException;
 import java.util.stream.Stream;
 
-import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.BUCKET_NAME_VALIDATION_MESSAGE;
-import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.KEY_VALIDATION_MESSAGE;
+import static com.inttra.mercury.cloudsdk.storage.impl.AbstractStorageObject.BUCKET_NAME_VALIDATION_MESSAGE;
+import static com.inttra.mercury.cloudsdk.storage.impl.AbstractStorageObject.KEY_VALIDATION_MESSAGE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

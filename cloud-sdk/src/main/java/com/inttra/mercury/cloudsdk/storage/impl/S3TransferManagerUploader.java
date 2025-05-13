@@ -1,7 +1,6 @@
-package com.inttra.mercury.cloudsdk.storage.service.client;
+package com.inttra.mercury.cloudsdk.storage.impl;
 
-import com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject;
-import com.inttra.mercury.cloudsdk.storage.service.StorageObjectTransferManager;
+import com.inttra.mercury.cloudsdk.storage.api.StorageObjectTransferManager;
 import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.transfer.s3.S3TransferManager;
@@ -72,14 +71,14 @@ public class S3TransferManagerUploader extends AbstractStorageObject implements 
      * @throws FileTransferException If a general failure occurs during the file upload process (e.g., thread interruption, timeout).
      */
     @Override
-    public FileUpload uploadFile(String bucketName, String key, File file) {
+    public void uploadFile(String bucketName, String key, File file) {
         try {
             // Input validation
             validateInput(bucketName, key, file);
             validateFileAttributes(file);
             
             // Build and execute upload request
-            return executeUpload(bucketName, key, file);
+            executeUpload(bucketName, key, file);
             
         } catch (S3Exception e) {
             log.error("S3 service error during file upload. Bucket: {}, Key: {}, Error: {}",
@@ -114,7 +113,7 @@ public class S3TransferManagerUploader extends AbstractStorageObject implements 
         }
     }
     
-    private FileUpload executeUpload(String bucketName, String key, File file) {
+    private void executeUpload(String bucketName, String key, File file) {
         try {
             UploadFileRequest uploadRequest = UploadFileRequest.builder()
                 .source(file)
@@ -165,7 +164,7 @@ public class S3TransferManagerUploader extends AbstractStorageObject implements 
             
             // Wait for the initial setup of the upload
             try {
-                return uploadFuture.get(30, TimeUnit.SECONDS);
+                uploadFuture.get(30, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 // Cancel the future if not completed
                 uploadFuture.cancel(true);                
@@ -204,10 +203,10 @@ public class S3TransferManagerUploader extends AbstractStorageObject implements 
      * @throws S3Exception If an error specific to the S3 service occurs during the download process.
      */
     @Override
-    public FileDownload downloadFile(String bucketName, String key, File destinationFile) {
+    public void downloadFile(String bucketName, String key, File destinationFile) {
         validateDownloadParameters(bucketName, key, destinationFile);
         ensureParentDirectoryExists(destinationFile);
-        return executeDownload(bucketName, key, destinationFile);
+        executeDownload(bucketName, key, destinationFile);
     }
     
     private void validateDownloadParameters(String bucketName, String key, File destinationFile) {
@@ -227,7 +226,7 @@ public class S3TransferManagerUploader extends AbstractStorageObject implements 
         }
     }
     
-    private FileDownload executeDownload(String bucketName, String key, File destinationFile) {
+    private void executeDownload(String bucketName, String key, File destinationFile) {
         try {
             CompletableFuture<FileDownload> downloadFuture = new CompletableFuture<>();
             
@@ -268,7 +267,7 @@ public class S3TransferManagerUploader extends AbstractStorageObject implements 
             
             // Wait for the initial setup of the download
             try {
-                return downloadFuture.get(30, TimeUnit.SECONDS);
+                downloadFuture.get(30, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 // Cancel the future if not completed
                 downloadFuture.cancel(true);

@@ -1,8 +1,7 @@
-package com.inttra.mercury.cloudsdk.service.client;
+package com.inttra.mercury.cloudsdk.storage.impl;
 
 import com.inttra.mercury.cloudsdk.storage.exception.S3OperationException;
-import com.inttra.mercury.cloudsdk.storage.service.StorageObject;
-import com.inttra.mercury.cloudsdk.storage.service.client.S3StorageClient;
+import com.inttra.mercury.cloudsdk.storage.api.StorageObject;
 import org.apache.commons.io.FileUtils;
 import org.assertj.core.api.ThrowableAssert;
 import org.junit.jupiter.api.AfterEach;
@@ -69,12 +68,12 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
-import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.BUCKET_NAME_VALIDATION_MESSAGE;
-import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.CONTENT_LENGTH_EXCEEDED_VALIDATION_MESSAGE;
-import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.CONTENT_LENGTH_VALIDATION_MESSAGE;
-import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.FILE_NAME_MUST_NOT_BE_NULL_OR_EMPTY;
-import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.KEY_VALIDATION_MESSAGE;
-import static com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject.PRESIGNED_URL_EXPIRATION_VALIDATION_MESSAGE;
+import static com.inttra.mercury.cloudsdk.storage.impl.AbstractStorageObject.BUCKET_NAME_VALIDATION_MESSAGE;
+import static com.inttra.mercury.cloudsdk.storage.impl.AbstractStorageObject.CONTENT_LENGTH_EXCEEDED_VALIDATION_MESSAGE;
+import static com.inttra.mercury.cloudsdk.storage.impl.AbstractStorageObject.CONTENT_LENGTH_VALIDATION_MESSAGE;
+import static com.inttra.mercury.cloudsdk.storage.impl.AbstractStorageObject.FILE_NAME_MUST_NOT_BE_NULL_OR_EMPTY;
+import static com.inttra.mercury.cloudsdk.storage.impl.AbstractStorageObject.KEY_VALIDATION_MESSAGE;
+import static com.inttra.mercury.cloudsdk.storage.impl.AbstractStorageObject.PRESIGNED_URL_EXPIRATION_VALIDATION_MESSAGE;
 import static java.lang.String.format;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;

@@ -1,9 +1,8 @@
-package com.inttra.mercury.cloudsdk.storage.service.client;
+package com.inttra.mercury.cloudsdk.storage.impl;
 
 import com.inttra.mercury.cloudsdk.storage.exception.S3OperationException;
-import com.inttra.mercury.cloudsdk.storage.service.AbstractStorageObject;
-import com.inttra.mercury.cloudsdk.storage.service.StorageClient;
-import com.inttra.mercury.cloudsdk.storage.service.StorageObject;
+import com.inttra.mercury.cloudsdk.storage.api.StorageClient;
+import com.inttra.mercury.cloudsdk.storage.api.StorageObject;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.exception.SdkClientException;
@@ -23,7 +22,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
