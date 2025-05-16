@@ -12,6 +12,8 @@
     <module>utils/dropwizard-metrics-datadog</module>
     <module>utils/local-dynamodb</module>
     <module>utils/local-elasticsearch</module>
+    <module>cloud-sdk-aws</module>
+    <module>cloud-sdk-api</module>
   </modules>
   <properties>
     <dependency.version>1.R.01.015</dependency.version>
@@ -137,11 +139,7 @@
         <artifactId>aws-java-sdk-s3</artifactId>
         <version>${aws.java.sdk.version}</version>
       </dependency>
-      <dependency>
-        <groupId>com.amazonaws</groupId>
-        <artifactId>aws-java-sdk-ssm</artifactId>
-        <version>${aws.java.sdk.version}</version>
-      </dependency>
+
       <dependency>
         <groupId>com.fasterxml.jackson.datatype</groupId>
         <artifactId>jackson-datatype-joda</artifactId>
