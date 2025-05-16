@@ -13,6 +13,7 @@ import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.retries.DefaultRetryStrategy;
 import software.amazon.awssdk.retries.StandardRetryStrategy;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -56,32 +57,6 @@ final class S3ClientFactory implements StorageConfigConstants {
             .build();
     }
     
-    /**
-     * Creates a default instance of {@link S3Client} configured for the specified AWS {@link Region}.
-     * <p>
-     * This method initializes an S3 client with a default configuration, including the specified region,
-     * default credentials provider, and a default HTTP client.
-     *
-     * @param region the AWS region to configure the S3 client for. This parameter must not be null and is 
-     *               used to set the region in which the S3 client will operate.
-     * @return a fully configured {@link S3Client} instance with default settings for the specified region.
-     * <p> 
-     * Note that the default used by the SDK, for sync operations, when no Http client is specified is the 
-     * URLConnectionHttpClient. This is suitable for basic and low-throughput use cases and has 
-     * limited configurability compared to ApacheHttpClient
-     * @throws IllegalArgumentException if the provided region is null.
-     */
-    static S3Client createDefaultS3Client(Region region) {
-        if (region == null) {
-            throw new IllegalArgumentException("Region cannot be null");
-        }
-        return S3Client.builder()
-            .region(region)
-            .credentialsProvider(DefaultCredentialsProvider.create())
-            .httpClient(getDefaultHttpClient())
-            .build();
-    }
-    
     private static SdkHttpClient getDefaultHttpClient() {
         return UrlConnectionHttpClient.create();
     }
@@ -90,7 +65,7 @@ final class S3ClientFactory implements StorageConfigConstants {
     /**
      * Creates a default instance of {@link S3Client} configured using the provided {@link AwsStorageConfig}.
      *
-     * This method initializes an S3 client using default region, default credentials provider,
+     * This method initializes an S3 client using the default region, default credentials provider,
      * retry configuration, and an HTTP client based on the provided configuration.
      *
      * @param config the {@link AwsStorageConfig} containing configuration details for setting up the client,
@@ -102,7 +77,7 @@ final class S3ClientFactory implements StorageConfigConstants {
         try {
             return S3Client.builder()
                 .region(DEFAULT_REGION)
-                .credentialsProvider(DefaultCredentialsProvider.create())
+                .credentialsProvider(DefaultCredentialsProvider.create()) 
                 .overrideConfiguration(createDefaultRetryConfig())
                 .httpClient(config.getHttpClient() !=null ? config.getHttpClient().<SdkHttpClient>getTypedClient() : createHttpClient())
                 .build();
@@ -139,7 +114,7 @@ final class S3ClientFactory implements StorageConfigConstants {
         if(config.getRetryStrategy() == null) {
             log.warn("No retry strategy configured, using default StandardRetryStrategy");
             return ClientOverrideConfiguration.builder()
-                .retryStrategy(StandardRetryStrategy.builder().build())
+                .retryStrategy(DefaultRetryStrategy.standardStrategyBuilder().build())
                 .apiCallTimeout(config.getClientExecutionTimeout())
                 .build();
         }
@@ -151,7 +126,7 @@ final class S3ClientFactory implements StorageConfigConstants {
     
     private static ClientOverrideConfiguration createDefaultRetryConfig() {
         return ClientOverrideConfiguration.builder()
-            .retryStrategy(StandardRetryStrategy.builder().build())
+            .retryStrategy(DefaultRetryStrategy.standardStrategyBuilder().build())
             .build();
     }
     

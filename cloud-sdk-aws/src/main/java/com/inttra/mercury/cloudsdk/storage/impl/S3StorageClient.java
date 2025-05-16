@@ -668,12 +668,8 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
      */
     @Override    
     public boolean objectExists(String bucketName, String key) {
-        if (bucketName == null || bucketName.isBlank()) {
-            throw new IllegalArgumentException("Bucket name must not be null or empty");
-        }
-        if (key == null || key.isBlank()) {
-            throw new IllegalArgumentException("Key must not be null or empty");
-        }
+        validateBucketName(bucketName);
+        validateKey(key);
         try {
             HeadObjectRequest request = HeadObjectRequest.builder()
                 .bucket(bucketName)
@@ -693,15 +689,14 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
                 log.info("S3 returned 404 Not Found: bucket='{}', key='{}'", bucketName, key);
                 return false;
             }
-            log.error("AWS S3 service error '{}' while checking for S3 object existence : bucket='{}', key='{}'", e.awsErrorDetails().errorMessage(), bucketName, key);
-            throw new RuntimeException("S3 service error while checking object existence", e);
+            String errorMessage = getAwsErrorDetails(e);
+            log.error("S3 error checking object existence: {}", errorMessage);
+            throw handleS3Exception(errorMessage, e);
         } catch (SdkClientException e) {
             // This happens *after* retries are exhausted or on non-retryable errors
-            log.error("AWS SDK client error while checking object existence", e);
-            throw new RuntimeException("SDK client error while checking S3 object existence", e);
+            throw handleSdkException(e);
         } catch (Exception e) {
-            log.error("Unexpected error while checking object existence", e);
-            throw new RuntimeException("Unexpected error checking S3 object existence", e);
+            throw handleUnexpectedException(e);
         }
     }
     

@@ -18,5 +18,10 @@ public interface CredentialsProvider {
      * @return Optional containing expiration time, or empty if credentials don't expire
      */
     Optional<Instant> getExpiration();
+    
+    String getAccessKeyId();
+    String getSecretAccessKey();
+    String getSessionToken();
+    boolean hasSessionToken();
 }
 

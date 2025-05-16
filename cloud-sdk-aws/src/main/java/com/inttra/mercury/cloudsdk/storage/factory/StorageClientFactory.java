@@ -15,7 +15,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static com.inttra.mercury.cloudsdk.storage.util.StorageConfigConstants.DEFAULT_PART_SIZE;
+import static com.inttra.mercury.cloudsdk.storage.config.AwsStorageConfig.MULTIPART_UPLOAD_PART_SIZE_MUST_BE_GREATER_THAN_0;
+import static com.inttra.mercury.cloudsdk.storage.util.StorageConfigConstants.AWS_STORAGE_CONFIG_MUST_NOT_BE_NULL;
+
 import static com.inttra.mercury.cloudsdk.storage.util.StorageConfigConstants.DEFAULT_THREAD_POOL_SIZE;
 
 
@@ -65,26 +67,6 @@ public class StorageClientFactory {
     }
     
     /**
-     * Creates a {@link StorageClient} instance configured for the specified {@link Region} with 
-     * default settings.
-     * <p> 
-     * This method validates the provided region and initializes an S3 storage client
-     * wrapped by a {@link S3StorageClient}.
-     *
-     * @param region the AWS region to configure the S3 client for. Must not be null.
-     * @return a {@link StorageClient} instance configured to interact with S3 in the specified region.
-     * @throws IllegalArgumentException if the provided region is null.
-     */
-    
-    public static StorageClient createDefaultS3ClientForRegion(Region region) {
-        if (region == null) {
-            throw new IllegalArgumentException("Region must not be null");
-        }        
-        log.info("Creating default S3Client with specified region={}", region);
-        return new S3StorageClient(S3ClientFactory.createDefaultS3Client(region));
-    }
-    
-    /**
      * Creates a {@link StorageClient} instance configured with default settings to interact 
      * with Amazon S3 storage service. 
      * This method internally initializes an {@link S3StorageClient} using a default-configured {@link S3Client}.
@@ -96,25 +78,6 @@ public class StorageClientFactory {
         
         log.info("Creating S3Client with defaults");
         return new S3StorageClient(S3ClientFactory.createDefaultS3Client());
-    }
-    
-    /**
-     * Creates a {@link StorageClient} instance using the specified {@link AwsStorageConfig} and 
-     * its defined retry strategy.
-     * This method validates the provided configuration, initializes an {@link S3Client}, and wraps it within 
-     * an {@link S3StorageClient} to facilitate S3 storage operations.
-     *
-     * @param config the AWS storage configuration containing settings such as retry strategy, region, and credentials. 
-     *               Must not be null.
-     * @return a {@link StorageClient} instance configured with the retry strategy specified in the given {@link AwsStorageConfig}.
-     * @throws IllegalArgumentException if the provided {@link AwsStorageConfig} is null.
-     */
-    
-    public static StorageClient createDefaultS3ClientForRetryStrategy(AwsStorageConfig config) {
-        validateConfig(config);
-        log.info("Creating S3 client with specified RetryStrategy in AwsStorageConfig");
-        S3Client s3Client = S3ClientFactory.createDefaultS3Client(config);
-        return new S3StorageClient(s3Client);
     }
     
     /**
@@ -139,11 +102,9 @@ public class StorageClientFactory {
     
     private static void validateConfig(AwsStorageConfig config) {
         if (config == null) {
-            throw new IllegalArgumentException("AwsStorageConfig must not be null");
+            throw new IllegalArgumentException(AWS_STORAGE_CONFIG_MUST_NOT_BE_NULL);
         }
     }
-    
-    
     
     private static ExecutorService createExecutorService(AwsStorageConfig config) {
         int threadPoolSize = determineThreadPoolSize(config);
@@ -163,8 +124,10 @@ public class StorageClientFactory {
     }
     
     private static long determinePartSize(AwsStorageConfig config) {
-        return config.getMultipartUploadPartSize() <= 0 ?
-            DEFAULT_PART_SIZE : config.getMultipartUploadPartSize();
+        if (config.getMultipartUploadPartSize() <= 0) {
+            throw new IllegalArgumentException(MULTIPART_UPLOAD_PART_SIZE_MUST_BE_GREATER_THAN_0);
+        }
+        return config.getMultipartUploadPartSize();
     }
     
 } // End StorageClientFactory

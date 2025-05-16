@@ -14,6 +14,7 @@ public interface StorageConfigConstants {
     final int DEFAULT_MAX_ASYNC_CONCURRENCY = 100;
     final int DEFAULT_TLS_NEGOTIATION_TIMEOUT_MILLIS = 3500;
     final int DEFAULT_ASYNC_CONNECTION_TIMEOUT_SECONDS = 10;
+    final String AWS_STORAGE_CONFIG_MUST_NOT_BE_NULL = "AwsStorageConfig must not be null";
     
 }
 

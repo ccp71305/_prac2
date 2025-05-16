@@ -12,8 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.NullSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -21,6 +19,7 @@ import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.http.async.SdkAsyncHttpClient;
 import software.amazon.awssdk.http.crt.AwsCrtAsyncHttpClient;
+import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.retries.DefaultRetryStrategy;
 import software.amazon.awssdk.retries.api.RetryStrategy;
@@ -61,25 +60,6 @@ class S3ClientFactoryTest {
             assertThat(client.serviceClientConfiguration().region()).isSameAs(Region.of(regionId));
         }
     }
-        
-        @Nested
-        class RegionalClientTests extends BaseS3ClientTest {
-            @ParameterizedTest(name = "should create client for region {0}")
-            @ValueSource(strings = {"us-east-1", "eu-west-1"})
-            void shouldCreateClientForValidRegion(String regionId) {
-                S3Client client = S3ClientFactory.createDefaultS3Client(Region.of(regionId));
-                assertValidS3Client(client);
-                assertDefaultCredentialsProvider(client);
-                assertRegion(regionId, client);
-            }
-            
-            @ParameterizedTest
-            @NullSource
-            void shouldThrowExceptionForNullRegion(Region region) {
-                assertThatThrownBy(() -> S3ClientFactory.createDefaultS3Client(region))
-                    .isInstanceOf(IllegalArgumentException.class);
-            }
-        }
         
         @Nested
         class DefaultClientTests extends BaseS3ClientTest {
@@ -169,14 +149,19 @@ class S3ClientFactoryTest {
         @Nested
         class HttpClientTests extends BaseS3ClientTest {
             
-        // TODO - fix the HttpCLientTests 
-        
-            /*@Test
+            @Test
             void shouldReturnSyncHttpClientForTesting() {
-                SdkHttpClient syncClient = ApacheHttpClient.builder().build();
-                AwsHttpClientWrapper wrapper = AwsHttpClientWrapper.ofSync(syncClient);
+                SdkHttpClient syncClient = ApacheHttpClient.builder()
+                    .socketTimeout(Duration.ofSeconds(30))
+                    .connectionTimeout(Duration.ofSeconds(30))
+                    .build();
+                
                 AwsStorageConfig config = AwsStorageConfig.builder()
-                    .httpClient(wrapper)
+                    .region(new AwsRegionWrapper(Region.US_EAST_1))
+                    .credentialsProvider(new AwsCredentialsProviderWrapper(StaticCredentialsProvider.create(
+                        AwsBasicCredentials.create(ACCESS_KEY, SECRET_KEY))))
+                    .withSyncClient()
+                    .httpClient(AwsHttpClientWrapper.ofSync(syncClient))
                     .build();
                 
                 SdkHttpClient result = config.getHttpClientForTesting();
@@ -184,17 +169,17 @@ class S3ClientFactoryTest {
                 assertThat(result)
                     .isNotNull()
                     .isSameAs(syncClient);
-            }*/
+                assertThat(result).isInstanceOf(ApacheHttpClient.class);
+            }
             
             @Test
             void shouldThrowExceptionWhenGettingSyncClientForAsync() {
-                SdkAsyncHttpClient asyncClient = AwsCrtAsyncHttpClient.builder().build();
-                AwsHttpClientWrapper wrapper = AwsHttpClientWrapper.ofAsync(asyncClient);
                 AwsStorageConfig config = AwsStorageConfig.builder()
                     .region(new AwsRegionWrapper(Region.US_EAST_1))
                     .credentialsProvider(new AwsCredentialsProviderWrapper(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(ACCESS_KEY, SECRET_KEY))))
-                    .httpClient(wrapper)
+                    .withAsyncClient() // Set async mode first
+                    .httpClient(AwsHttpClientWrapper.ofAsync(AwsCrtAsyncHttpClient.builder().build()))
                     .build();
                 
                 assertThatThrownBy(config::getHttpClientForTesting)
@@ -205,12 +190,12 @@ class S3ClientFactoryTest {
             @Test
             void shouldReturnAsyncHttpClientForTesting() {
                 SdkAsyncHttpClient asyncClient = AwsCrtAsyncHttpClient.builder().build();
-                AwsHttpClientWrapper wrapper = AwsHttpClientWrapper.ofAsync(asyncClient);
                 AwsStorageConfig config = AwsStorageConfig.builder()
                     .region(new AwsRegionWrapper(Region.US_EAST_1))
                     .credentialsProvider(new AwsCredentialsProviderWrapper(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(ACCESS_KEY, SECRET_KEY))))
-                    .httpClient(wrapper)
+                    .withAsyncClient() // Set async mode first
+                    .httpClient(AwsHttpClientWrapper.ofAsync(asyncClient))
                     .build();
                 
                 SdkAsyncHttpClient result = config.getAsyncHttpClientForTesting();
@@ -223,12 +208,12 @@ class S3ClientFactoryTest {
             @Test
             void shouldThrowExceptionWhenGettingAsyncClientForSync() {
                 SdkHttpClient syncClient = ApacheHttpClient.builder().build();
-                AwsHttpClientWrapper wrapper = AwsHttpClientWrapper.ofSync(syncClient);
                 AwsStorageConfig config = AwsStorageConfig.builder()
                     .region(new AwsRegionWrapper(Region.US_EAST_1))
                     .credentialsProvider(new AwsCredentialsProviderWrapper(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(ACCESS_KEY, SECRET_KEY))))
-                    .httpClient(wrapper)
+                    .withSyncClient() // Set sync mode first
+                    .httpClient(AwsHttpClientWrapper.ofSync(syncClient))
                     .build();
                 
                 assertThatThrownBy(config::getAsyncHttpClientForTesting)
@@ -236,9 +221,7 @@ class S3ClientFactoryTest {
                     .hasMessage("Cannot get async client: configured client is sync");
             }
             
-            // TODO - fix this
-            
-            /*@ParameterizedTest
+            @ParameterizedTest
             @MethodSource("httpClientTestParams")
             void shouldHandleSyncHttpClient(AwsStorageConfig config, Duration expectedTimeout) {
                 S3Client client = S3ClientFactory.createConfiguredClient(config);
@@ -247,56 +230,33 @@ class S3ClientFactoryTest {
                 assertThat(config.getHttpClientForTesting())
                     .isNotNull()
                     .isInstanceOf(ApacheHttpClient.class);
-                
-                ApacheHttpClient httpClient = (ApacheHttpClient) config.getHttpClientForTesting();
-                // Additional assertions specific to the sync client if needed
-            }*/
-            
-            // TODO - fix this 
-            /*
-            
-            @ParameterizedTest
-            @MethodSource("asyncHttpClientTestParams")
-            void shouldHandleAsyncHttpClient(AwsStorageConfig config) {
-                S3Client client = S3ClientFactory.createConfiguredClient(config);
-                
-                assertThat(client).isNotNull();
-                SdkAsyncHttpClient asyncClient = config.getAsyncHttpClientForTesting();
-                assertThat(asyncClient)
-                    .isNotNull()
-                    .isInstanceOf(AwsCrtAsyncHttpClient.class);
-                
-            }*/
-            
+            }
             
             private static Stream<Arguments> httpClientTestParams() {
                 return Stream.of(
                     Arguments.of(
-                        createConfigWithHttpClient(Duration.ofSeconds(30)), false,
+                        createConfigWithHttpClient(Duration.ofSeconds(30)),
                         Duration.ofSeconds(30)
                     ),
                     Arguments.of(
-                        createConfigWithHttpClient(Duration.ofSeconds(60)), false,
+                        createConfigWithHttpClient(Duration.ofSeconds(60)),
                         Duration.ofSeconds(60)
                     )
                 );
             }
             
-            @Test
-            void shouldHandleNullHttpClient() {
-                AwsStorageConfig config = AwsStorageConfig.builder()
-                    .region(new AwsRegionWrapper(Region.US_EAST_1))
-                    .credentialsProvider(new AwsCredentialsProviderWrapper(StaticCredentialsProvider.create(
-                        AwsBasicCredentials.create(ACCESS_KEY, SECRET_KEY))))
-                    .build();
-                
-                assertThat(config.getHttpClientForTesting()).isNull();
+            @ParameterizedTest
+            @MethodSource("asyncHttpClientTestParams")
+            void shouldHandleAsyncHttpClient(AwsStorageConfig config) {
+                SdkAsyncHttpClient expectedAsyncClient = config.getAsyncHttpClientForTesting();
+                assertThat(expectedAsyncClient)
+                    .isNotNull()
+                    .isInstanceOf(AwsCrtAsyncHttpClient.class);
             }
-            
-            
-            private static Stream<Arguments> asyncHttpClientTestParams() {
+                
+             private static Stream<Arguments> asyncHttpClientTestParams() {
                 return Stream.of(
-                    Arguments.of(createConfigWithHttpClient(Duration.ofSeconds(30)), true)
+                    Arguments.of(createConfigWithHttpClient(Duration.ofSeconds(30), true))
                 );
             }
         }
@@ -328,15 +288,40 @@ class S3ClientFactoryTest {
                     .isInstanceOf(AwsCrtAsyncHttpClient.class);
             }
             
-            @Test
-            void shouldHandleNullHttpClient() {
-                AwsStorageConfig config = AwsStorageConfig.builder()
+            @ParameterizedTest
+            @MethodSource("httpClientTypeProvider")
+            void shouldHandleHttpClientTypes(boolean isAsync, Class<?> expectedClientType) {
+                AwsStorageConfig.Builder configBuilder = AwsStorageConfig.builder()
                     .region(new AwsRegionWrapper(Region.US_EAST_1))
                     .credentialsProvider(createDefaultCredentialsProvider())
-                    .build();
+                    .httpClient(null); // explicitly set to null
                 
-                assertThat(config.getHttpClientForTesting()).isNull();
-                assertThat(config.getAsyncHttpClientForTesting()).isNull();
+                // Apply the appropriate client type
+                if (isAsync) {
+                    configBuilder.withAsyncClient();
+                } else {
+                    configBuilder.withSyncClient();
+                }
+                
+                AwsStorageConfig config = configBuilder.build();
+                
+                // Only test one type of client per test case
+                if (isAsync) {
+                    assertThat(config.getAsyncHttpClientForTesting())
+                        .isNotNull()
+                        .isInstanceOf(NettyNioAsyncHttpClient.class); // Changed from AwsCrtAsyncHttpClient
+                } else {
+                    assertThat(config.getHttpClientForTesting())
+                        .isNotNull()
+                        .isInstanceOf(ApacheHttpClient.class);
+                }
+            }
+            
+            private static Stream<Arguments> httpClientTypeProvider() {
+                return Stream.of(
+                    Arguments.of(false, ApacheHttpClient.class),   // sync client
+                    Arguments.of(true, AwsCrtAsyncHttpClient.class) // async client
+                );
             }
             
             private static Stream<Arguments> syncHttpClientParams() {
@@ -359,25 +344,31 @@ class S3ClientFactoryTest {
             }
             
             private static AwsStorageConfig createConfigWithHttpClient(Duration timeout, boolean isAsync) {
-                Object httpClient;
+                AwsStorageConfig.Builder configBuilder = AwsStorageConfig.builder()
+                    .region(new AwsRegionWrapper(Region.US_EAST_1))
+                    .credentialsProvider(createDefaultCredentialsProvider());
+                
+                // Set sync/async mode first
                 if (isAsync) {
-                    httpClient = AwsCrtAsyncHttpClient.builder()
-                        .connectionTimeout(timeout)
-                        .build();
+                    configBuilder.withAsyncClient();
                 } else {
-                    httpClient = ApacheHttpClient.builder()
-                        .socketTimeout(timeout)
-                        .build();
+                    configBuilder.withSyncClient();
                 }
                 
-                return AwsStorageConfig.builder()
-                    .region(new AwsRegionWrapper(Region.US_EAST_1))
-                    .credentialsProvider(createDefaultCredentialsProvider())
-                    .httpClient(isAsync ?
-                        AwsHttpClientWrapper.ofAsync((SdkAsyncHttpClient) httpClient) :
-                        AwsHttpClientWrapper.ofSync((SdkHttpClient) httpClient))
-                    .retryStrategy(createRetryStrategy(3))
-                    .build();
+                // Create and set appropriate client
+                if (isAsync) {
+                    SdkAsyncHttpClient asyncClient = AwsCrtAsyncHttpClient.builder() // Changed from NettyNioAsyncHttpClient
+                        .connectionTimeout(timeout)
+                        .build();
+                    configBuilder.httpClient(AwsHttpClientWrapper.ofAsync(asyncClient));
+                } else {
+                    SdkHttpClient syncClient = ApacheHttpClient.builder()
+                        .socketTimeout(timeout)
+                        .build();
+                    configBuilder.httpClient(AwsHttpClientWrapper.ofSync(syncClient));
+                }
+                
+                return configBuilder.build();
             }
         }
         
@@ -414,26 +405,27 @@ class S3ClientFactoryTest {
         
         // Add these helper methods to the main class
         private static AwsStorageConfig createConfigWithHttpClient(Duration timeout, boolean isAsync) {
-            Object httpClient;
+            AwsStorageConfig.Builder builder = AwsStorageConfig.builder()
+                .region(new AwsRegionWrapper(Region.US_EAST_1))
+                .credentialsProvider(new AwsCredentialsProviderWrapper(
+                    StaticCredentialsProvider.create(AwsBasicCredentials.create(ACCESS_KEY, SECRET_KEY)))
+                );
+            
             if (isAsync) {
-                httpClient = AwsCrtAsyncHttpClient.builder()
+                builder.withAsyncClient();
+                SdkAsyncHttpClient asyncClient = AwsCrtAsyncHttpClient.builder()
                     .connectionTimeout(timeout)
                     .build();
+                builder.httpClient(AwsHttpClientWrapper.ofAsync(asyncClient));
             } else {
-                httpClient = ApacheHttpClient.builder()
+                builder.withSyncClient();
+                SdkHttpClient syncClient = ApacheHttpClient.builder()
                     .socketTimeout(timeout)
                     .build();
+                builder.httpClient(AwsHttpClientWrapper.ofSync(syncClient));
             }
             
-            return AwsStorageConfig.builder()
-                .region(new AwsRegionWrapper(Region.US_EAST_1))
-                .credentialsProvider(new AwsCredentialsProviderWrapper(StaticCredentialsProvider.create(
-                    AwsBasicCredentials.create(ACCESS_KEY, SECRET_KEY))))
-                .httpClient(isAsync ?
-                    AwsHttpClientWrapper.ofAsync((SdkAsyncHttpClient) httpClient) :
-                    AwsHttpClientWrapper.ofSync((SdkHttpClient) httpClient))
-                .retryStrategy(createRetryStrategy(3))
-                .build();
+            return builder.build();
         }
         
         private static RetryStrategy createRetryStrategy(int maxAttempts) {

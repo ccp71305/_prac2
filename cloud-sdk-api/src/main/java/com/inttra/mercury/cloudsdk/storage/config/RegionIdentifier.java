@@ -15,4 +15,8 @@ public interface RegionIdentifier {
      * @return Human-readable name of the region
      */
     String getDisplayName();
+    
+    String getRegionId();
+    String getRegionName();
+    boolean isGlobalRegion();
 }

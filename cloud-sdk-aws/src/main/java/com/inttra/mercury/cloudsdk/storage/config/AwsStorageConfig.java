@@ -1,13 +1,11 @@
 package com.inttra.mercury.cloudsdk.storage.config;
 
-
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsCredentialsProviderWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.BaseAwsConfig;
 import com.inttra.mercury.cloudsdk.storage.config.impl.AwsHttpClientWrapper;
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsRegionWrapper;
+
 import lombok.Getter;
 import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.async.SdkAsyncHttpClient;
-import software.amazon.awssdk.retries.api.RetryStrategy;
 
 /**
  * AWS-specific implementation of cloud storage configuration.
@@ -16,19 +14,17 @@ import software.amazon.awssdk.retries.api.RetryStrategy;
  */
 
 @Getter
-public class AwsStorageConfig extends BaseStorageConfig <AwsCredentialsProviderWrapper,
-    AwsRegionWrapper,
-    AwsHttpClientWrapper> {
+public class AwsStorageConfig extends BaseAwsConfig {
     
     private static final long DEFAULT_MULTIPART_UPLOAD_SIZE = 5 * 1024 * 1024; // 5MB
+    public static final String MULTIPART_UPLOAD_PART_SIZE_MUST_BE_GREATER_THAN_0 = "Multipart upload part size must be greater than 0";
     
-    private final RetryStrategy retryStrategy;
     private final Boolean checksumValidationEnabled;    
     private final long multipartUploadPartSize;
     
+    
     private AwsStorageConfig(Builder builder) {
-        super(builder);
-        this.retryStrategy = builder.retryStrategy;
+        super(builder, builder.getUseAsyncClient()); 
         this.checksumValidationEnabled = builder.checksumValidationEnabled;
         this.multipartUploadPartSize = builder.multipartUploadPartSize;
     }
@@ -38,69 +34,45 @@ public class AwsStorageConfig extends BaseStorageConfig <AwsCredentialsProviderW
         return new Builder();
     }
     
-    public static final class Builder extends AbstractBuilder <Builder,
-                                                        AwsCredentialsProviderWrapper, 
-                                                        AwsRegionWrapper,
-                                                        AwsHttpClientWrapper> {
-        private RetryStrategy retryStrategy;
+    public static final class Builder extends BaseAwsConfigBuilder <Builder, AwsStorageConfig> {
         private Boolean checksumValidationEnabled;
         private long multipartUploadPartSize = DEFAULT_MULTIPART_UPLOAD_SIZE; // 5MB
         
-        public Builder syncHttpClient(SdkHttpClient client) {
-            this.httpClient = AwsHttpClientWrapper.ofSync(client);            
-            return this;
-        }
-        
-        public Builder asyncHttpClient(SdkAsyncHttpClient client) {
-            this.httpClient = AwsHttpClientWrapper.ofAsync(client);
-            return this;
-        }
-        
-        public Builder retryStrategy(RetryStrategy strategy) {
-            this.retryStrategy = strategy;
-            return this;
-        }
-        
-        public Builder checksumValidationEnabled(Boolean enabled) {                        
+        public Builder checksumValidationEnabled(Boolean enabled) {
             this.checksumValidationEnabled = enabled;
             return this;
         }
         
         public Builder multipartUploadPartSize(long size) {
-            AwsConfigValidator .validateMultipartUploadPartSize(size);
+            validateMultipartUploadPartSize(size);            
             this.multipartUploadPartSize = size;
             return this;
         }
         
+        @Override
         public AwsStorageConfig build() {
-            AwsConfigValidator.validateRequiredFields(region, credentialsProvider, 
-                multipartUploadPartSize);
-            
+            validateBaseConfig();
+            validateMultipartUploadPartSize(multipartUploadPartSize);
             return new AwsStorageConfig(this);
         }
         
-    } // end of Builder
-    
-    private static final class AwsConfigValidator {
-        static void validateRequiredFields(AwsRegionWrapper region,
-                                           AwsCredentialsProviderWrapper credentialsProvider,
-                                           long multipartUploadPartSize) {
-            if (region == null) {
-                throw new IllegalArgumentException("Region must not be null");
-            }
-            if (credentialsProvider == null) {
-                throw new IllegalArgumentException("CredentialsProvider must not be null");
-            }
-            
-            validateMultipartUploadPartSize(multipartUploadPartSize);
+        @Override
+        protected Builder builder() {
+            return this;
         }
         
-        static void validateMultipartUploadPartSize(long size) {
+        
+        private void validateMultipartUploadPartSize(long size) {
             if (size < 1) {
-                throw new IllegalArgumentException("Multipart upload part size must be greater than 0");
+                throw new IllegalArgumentException(MULTIPART_UPLOAD_PART_SIZE_MUST_BE_GREATER_THAN_0);
             }
         }
-    }
+        
+        protected boolean getUseAsyncClient() {
+            return this.useAsyncClient;
+        }
+        
+    } // end of Builder
     
     /**
      * Gets the HTTP client for testing purposes.
@@ -111,15 +83,14 @@ public class AwsStorageConfig extends BaseStorageConfig <AwsCredentialsProviderW
      */
     
     public SdkHttpClient getHttpClientForTesting() {
-        if (this.httpClient == null) {
+        AwsHttpClientWrapper clientWrapper = getHttpClientWrapper();
+        if (clientWrapper == null) {
             return null;
         }
-        
-        if (this.httpClient.isAsync()) {
+        if (clientWrapper.isAsync()) {
             throw new IllegalStateException("Cannot get sync client: configured client is async");
         }
-        
-        return this.httpClient.<SdkHttpClient>getTypedClient();
+        return clientWrapper.<SdkHttpClient>getTypedClient();
         
     }
     
@@ -131,15 +102,19 @@ public class AwsStorageConfig extends BaseStorageConfig <AwsCredentialsProviderW
      * @throws IllegalStateException if the configured client is synchronous
      */
     public SdkAsyncHttpClient getAsyncHttpClientForTesting() {
-        if (this.httpClient == null) {
+        AwsHttpClientWrapper clientWrapper = getHttpClientWrapper();
+        if (clientWrapper == null) {
             return null;
         }
-        
-        if (!this.httpClient.isAsync()) {
+        if (!clientWrapper.isAsync()) {
             throw new IllegalStateException("Cannot get async client: configured client is sync");
         }
-        
-        return this.httpClient.<SdkAsyncHttpClient>getTypedClient();
+        return clientWrapper.<SdkAsyncHttpClient>getTypedClient();
+    }
+    
+    // Add this public method
+    public AwsHttpClientWrapper getHttpClient() {
+        return getHttpClientWrapper();
     }
     
     

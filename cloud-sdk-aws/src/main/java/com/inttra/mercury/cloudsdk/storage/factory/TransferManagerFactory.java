@@ -1,10 +1,10 @@
 package com.inttra.mercury.cloudsdk.storage.factory;
 
 import com.inttra.mercury.cloudsdk.Internal;
+import com.inttra.mercury.cloudsdk.storage.config.impl.AwsHttpClientWrapper;
 import com.inttra.mercury.cloudsdk.storage.util.StorageConfigConstants;
 import com.inttra.mercury.cloudsdk.storage.config.AwsStorageConfig;
 import com.inttra.mercury.cloudsdk.storage.api.StorageObjectTransferManager;
-
 
 import com.inttra.mercury.cloudsdk.storage.exception.StorageClientInitializationException;
 import lombok.extern.slf4j.Slf4j;
@@ -59,13 +59,26 @@ public final class TransferManagerFactory implements StorageConfigConstants {
     }
     
     private static S3AsyncClient createAsyncClient(AwsStorageConfig config) {
+        validateAsyncConfig(config);
         return S3AsyncClient.builder()
             .region(config.getRegion().getRegionDelegate())
             .endpointOverride(config.getEndpointOverride())
             .credentialsProvider(config.getCredentialsProvider().getCredentialProviderDelegate())
-            .httpClient(config.getHttpClient() != null ? (SdkAsyncHttpClient) config.getHttpClient() 
-                : createAsyncHttpClient())
+            .httpClient(resolveAsyncHttpClient(config))
             .build();
+    }
+    
+    private static void validateAsyncConfig(AwsStorageConfig config) {
+        if (!config.isUseAsyncClient()) {
+            throw new IllegalArgumentException("S3TransferManager requires async HTTP client configuration. Use withAsyncClient() in the config builder.");
+        }
+    }
+    
+    static SdkAsyncHttpClient resolveAsyncHttpClient(AwsStorageConfig config) {
+        if (config.getHttpClient() != null && config.getHttpClient().isAsync()) {
+            return ((AwsHttpClientWrapper) config.getHttpClient()).<SdkAsyncHttpClient>getTypedClient();
+        }
+        return AwsHttpClientWrapper.defaultAsyncClient().<SdkAsyncHttpClient>getTypedClient();
     }
     
     private static S3TransferManager createTransferManager(S3AsyncClient asyncClient,
@@ -103,12 +116,5 @@ public final class TransferManagerFactory implements StorageConfigConstants {
                 config.getThreadPoolSize() : DEFAULT_THREAD_POOL_SIZE);
     }
     
-    private static NettyNioAsyncHttpClient createAsyncHttpClient() {
-        return (NettyNioAsyncHttpClient) NettyNioAsyncHttpClient.builder()
-            .connectionTimeout(Duration.ofSeconds(DEFAULT_CONNECTION_TIMEOUT_MILLIS))
-            .maxConcurrency(DEFAULT_MAX_ASYNC_CONCURRENCY)
-            .connectionAcquisitionTimeout(Duration.ofSeconds(DEFAULT_CONNECTION_ACQUISITION_TIMEOUT_MILLIS))
-            .tlsNegotiationTimeout(Duration.ofMillis(DEFAULT_TLS_NEGOTIATION_TIMEOUT_MILLIS))
-            .build();
-    }
+    
 }

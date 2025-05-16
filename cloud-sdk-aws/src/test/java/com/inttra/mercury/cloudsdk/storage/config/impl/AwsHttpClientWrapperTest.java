@@ -1,6 +1,5 @@
-package com.inttra.mercury.cloudsdk.storage.impl.config;
+package com.inttra.mercury.cloudsdk.storage.config.impl;
 
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsHttpClientWrapper;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

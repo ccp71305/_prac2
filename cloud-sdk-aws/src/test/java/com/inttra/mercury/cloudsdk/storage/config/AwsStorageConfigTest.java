@@ -2,6 +2,8 @@ package com.inttra.mercury.cloudsdk.storage.config;
 
 import com.inttra.mercury.cloudsdk.storage.config.impl.AwsCredentialsProviderWrapper;
 import com.inttra.mercury.cloudsdk.storage.config.impl.AwsRegionWrapper;
+import com.inttra.mercury.cloudsdk.storage.config.impl.AwsHttpClientWrapper;
+
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,6 +29,9 @@ import java.time.Duration;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import static com.inttra.mercury.cloudsdk.aws.config.BaseAwsConfig.CLIENT_EXECUTION_TIMEOUT_MUST_NOT_BE_NEGATIVE;
+import static com.inttra.mercury.cloudsdk.aws.config.BaseAwsConfig.THREAD_POOL_SIZE_MUST_NOT_BE_NEGATIVE;
+import static com.inttra.mercury.cloudsdk.storage.config.AwsStorageConfig.MULTIPART_UPLOAD_PART_SIZE_MUST_BE_GREATER_THAN_0;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -216,7 +221,7 @@ class AwsStorageConfigTest {
         
         private static Stream<Arguments> invalidMultipartSizes() {
             return Stream.of(
-                Arguments.of(-1L, "Multipart upload part size must be greater than 0"),
+                Arguments.of(-1L, MULTIPART_UPLOAD_PART_SIZE_MUST_BE_GREATER_THAN_0),
                 Arguments.of(0L, "Multipart upload part size must be greater than 0")
             );
         }
@@ -233,8 +238,8 @@ class AwsStorageConfigTest {
         
         private static Stream<Arguments> invalidThreadPoolSizes() {
             return Stream.of(
-                Arguments.of(-1, "Thread pool size must be greater than 0"),
-                Arguments.of(0, "Thread pool size must be greater than 0")
+                Arguments.of(-1, THREAD_POOL_SIZE_MUST_NOT_BE_NEGATIVE),
+                Arguments.of(-2, THREAD_POOL_SIZE_MUST_NOT_BE_NEGATIVE)
             );
         }
         
@@ -250,8 +255,8 @@ class AwsStorageConfigTest {
         
         private static Stream<Arguments> invalidTimeouts() {
             return Stream.of(
-                Arguments.of(null, "Client execution timeout must not be null or negative"),
-                Arguments.of(Duration.ofSeconds(-1), "Client execution timeout must not be null or negative")
+                Arguments.of(Duration.ofSeconds(-2), CLIENT_EXECUTION_TIMEOUT_MUST_NOT_BE_NEGATIVE),
+                Arguments.of(Duration.ofSeconds(-1), CLIENT_EXECUTION_TIMEOUT_MUST_NOT_BE_NEGATIVE)
             );
         }
         
@@ -266,7 +271,10 @@ class AwsStorageConfigTest {
             return Stream.of(
                 Arguments.of("retryStrategy", new FieldValidator(
                     builder -> builder.retryStrategy(null),
-                    config -> assertThat(config.getRetryStrategy()).isNull()
+                    config -> assertThat(config.getRetryStrategy())
+                        .isInstanceOf(DefaultStandardRetryStrategy.class)
+                        .extracting(RetryStrategy::maxAttempts)
+                        .isEqualTo(3) // retry stategy will be set to default if none is set
                 )),
                 Arguments.of("checksumValidation", new FieldValidator(
                     builder -> builder.checksumValidationEnabled(null),
@@ -408,15 +416,16 @@ class AwsStorageConfigTest {
             
             AwsStorageConfig config = buildConfigWithHttpClient(syncClient, asyncClient);
             
+            if (isAsync) {
+                assertThat(config.getAsyncHttpClientForTesting())
+                    .isNotNull()
+                    .isInstanceOf(expectedClientType);
+            } else {
+                assertThat(config.getHttpClientForTesting())
+                    .isNotNull()
+                    .isInstanceOf(expectedClientType);
+            }
             
-            assertThat(config.getHttpClient())
-                .isNotNull()
-                .satisfies(client -> {
-                    assertThat(client.getUnderlyingClient())
-                        .isNotNull()
-                        .isInstanceOf(expectedClientType);
-                    assertThat(client.isAsync()).isEqualTo(isAsync);
-                });
             
         }
         
@@ -482,12 +491,15 @@ class AwsStorageConfigTest {
     }
     
     private AwsStorageConfig buildConfigWithHttpClient(SdkHttpClient syncClient, SdkAsyncHttpClient asyncClient) {
-        
-        return createValidBuilder()
-            .httpClient(asyncClient != null
-                ? AwsStorageConfig.builder().asyncHttpClient(asyncClient).httpClient
-                : AwsStorageConfig.builder().syncHttpClient(syncClient).httpClient)
-            .build();
+        AwsStorageConfig.Builder builder = createValidBuilder();
+        if (asyncClient != null) {
+            builder.withAsyncClient()
+                .httpClient(AwsHttpClientWrapper.ofAsync(asyncClient));
+        } else if (syncClient != null) {
+            builder.withSyncClient()
+                .httpClient(AwsHttpClientWrapper.ofSync(syncClient));
+        }
+        return builder.build();
     }
     
     private AwsStorageConfig.Builder createValidBuilder() {

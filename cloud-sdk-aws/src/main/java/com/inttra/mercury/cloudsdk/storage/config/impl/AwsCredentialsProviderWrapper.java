@@ -44,5 +44,29 @@ public class AwsCredentialsProviderWrapper implements CredentialsProvider {
         }
     }
     
+    @Override
+    public String getAccessKeyId() {
+        return credentialProviderDelegate.resolveCredentials().accessKeyId();
+    }
+    
+    @Override
+    public String getSecretAccessKey() {
+        return credentialProviderDelegate.resolveCredentials().secretAccessKey();
+    }
+    
+    @Override
+    public String getSessionToken() {
+        AwsCredentials credentials = credentialProviderDelegate.resolveCredentials();
+        if (credentials instanceof AwsSessionCredentials) {
+            return ((AwsSessionCredentials) credentials).sessionToken();
+        }
+        return null;
+    }
+    
+    @Override
+    public boolean hasSessionToken() {
+        return credentialProviderDelegate.resolveCredentials() instanceof AwsSessionCredentials;
+    }
+    
 }
 
