@@ -68,7 +68,7 @@ public class AwsStorageConfig extends BaseAwsConfig {
             }
         }
         
-        protected boolean getUseAsyncClient() {
+        private boolean getUseAsyncClient() {
             return this.useAsyncClient;
         }
         
@@ -90,7 +90,7 @@ public class AwsStorageConfig extends BaseAwsConfig {
         if (clientWrapper.isAsync()) {
             throw new IllegalStateException("Cannot get sync client: configured client is async");
         }
-        return clientWrapper.<SdkHttpClient>getTypedClient();
+        return clientWrapper.getTypedClient();
         
     }
     

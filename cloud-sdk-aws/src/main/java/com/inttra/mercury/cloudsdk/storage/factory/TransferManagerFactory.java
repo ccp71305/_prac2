@@ -9,11 +9,9 @@ import com.inttra.mercury.cloudsdk.storage.api.StorageObjectTransferManager;
 import com.inttra.mercury.cloudsdk.storage.exception.StorageClientInitializationException;
 import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.http.async.SdkAsyncHttpClient;
-import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.transfer.s3.S3TransferManager;
 
-import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -76,9 +74,9 @@ public final class TransferManagerFactory implements StorageConfigConstants {
     
     static SdkAsyncHttpClient resolveAsyncHttpClient(AwsStorageConfig config) {
         if (config.getHttpClient() != null && config.getHttpClient().isAsync()) {
-            return ((AwsHttpClientWrapper) config.getHttpClient()).<SdkAsyncHttpClient>getTypedClient();
+            return config.getHttpClient().getTypedClient();
         }
-        return AwsHttpClientWrapper.defaultAsyncClient().<SdkAsyncHttpClient>getTypedClient();
+        return AwsHttpClientWrapper.defaultAsyncClient().getTypedClient();
     }
     
     private static S3TransferManager createTransferManager(S3AsyncClient asyncClient,

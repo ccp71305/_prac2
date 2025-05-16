@@ -28,20 +28,6 @@ public class AwsHttpClientWrapper implements CloudHttpClient {
         this.isAsync = isAsync;
     }
     
-    private static void validateClient(Object client, boolean isAsync) {
-        if (client == null) {
-            throw new IllegalArgumentException("HTTP client must not be null");
-        }
-        
-        if (isAsync && !(client instanceof SdkAsyncHttpClient)) {
-            throw new IllegalArgumentException("Async client must be instance of SdkAsyncHttpClient");
-        }
-        
-        if (!isAsync && !(client instanceof SdkHttpClient)) {
-            throw new IllegalArgumentException("Sync client must be instance of SdkHttpClient");
-        }
-    }
-    
     
     public static AwsHttpClientWrapper ofSync(Object client) {
         if (client == null) {

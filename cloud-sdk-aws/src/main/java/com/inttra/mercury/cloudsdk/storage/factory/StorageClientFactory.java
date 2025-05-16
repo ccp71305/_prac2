@@ -6,7 +6,6 @@ import com.inttra.mercury.cloudsdk.storage.api.StorageClient;
 import com.inttra.mercury.cloudsdk.storage.api.StorageObjectTransferManager;
 import com.inttra.mercury.cloudsdk.storage.impl.S3TransferManagerUploader;
 
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 
 import lombok.extern.slf4j.Slf4j;

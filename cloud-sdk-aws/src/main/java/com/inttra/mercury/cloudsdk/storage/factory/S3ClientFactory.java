@@ -12,9 +12,7 @@ import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.retries.DefaultRetryStrategy;
-import software.amazon.awssdk.retries.StandardRetryStrategy;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
@@ -36,7 +34,6 @@ final class S3ClientFactory implements StorageConfigConstants {
     
     /**
      * Creates and configures an instance of {@link S3Client} using the specified AWS storage configuration.
-     *
      * This method initializes an S3 client by applying the provided configuration settings, including region, 
      * credentials, endpoint override, HTTP client, and additional override settings.
      *
@@ -51,7 +48,7 @@ final class S3ClientFactory implements StorageConfigConstants {
             .credentialsProvider(config.getCredentialsProvider().getCredentialProviderDelegate())
             .endpointOverride(config.getEndpointOverride())
             .overrideConfiguration(createOverrideConfig(config))
-            .httpClient(config.getHttpClient() !=null ? config.getHttpClient().<SdkHttpClient>getTypedClient()
+            .httpClient(config.getHttpClient() !=null ? config.getHttpClient().getTypedClient()
                 : createHttpClient())
             .requestChecksumCalculation(RequestChecksumCalculation.WHEN_SUPPORTED)
             .build();
@@ -61,35 +58,8 @@ final class S3ClientFactory implements StorageConfigConstants {
         return UrlConnectionHttpClient.create();
     }
     
-    
-    /**
-     * Creates a default instance of {@link S3Client} configured using the provided {@link AwsStorageConfig}.
-     *
-     * This method initializes an S3 client using the default region, default credentials provider,
-     * retry configuration, and an HTTP client based on the provided configuration.
-     *
-     * @param config the {@link AwsStorageConfig} containing configuration details for setting up the client,
-     *               such as HTTP client and other connection settings.
-     * @return a fully configured instance of {@link S3Client}.
-     * @throws StorageClientInitializationException if the S3 client initialization fails.
-     */
-    static S3Client createDefaultS3Client(AwsStorageConfig config) {
-        try {
-            return S3Client.builder()
-                .region(DEFAULT_REGION)
-                .credentialsProvider(DefaultCredentialsProvider.create()) 
-                .overrideConfiguration(createDefaultRetryConfig())
-                .httpClient(config.getHttpClient() !=null ? config.getHttpClient().<SdkHttpClient>getTypedClient() : createHttpClient())
-                .build();
-        } catch (S3Exception e) {
-            log.error("Failed to build default S3 client", e);
-            throw new StorageClientInitializationException("Error creating default S3 client", e);
-        }
-    }
-    
     /**
      * Creates and configures a default instance of {@link S3Client}.
-     *
      * This method initializes an S3 client with default settings, including the default region,
      * default credentials provider, retry configuration, and HTTP client.
      *

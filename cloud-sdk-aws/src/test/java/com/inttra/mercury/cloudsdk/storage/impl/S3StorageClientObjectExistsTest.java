@@ -36,9 +36,7 @@ public class S3StorageClientObjectExistsTest {
     
     @Mock
     private S3Client s3Client;
-    @Mock
-    private DeleteObjectResponse deleteObjectResponse;
-    
+        
     private S3StorageClient s3StorageClient;
     
     @BeforeEach

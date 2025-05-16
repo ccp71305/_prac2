@@ -29,7 +29,6 @@ import static org.mockito.Mockito.when;
 
 public class S3StorageClientCopyObjectTest {
     
-    private static final String TEST_BUCKET_NAME = "sdk-bucket";
     private static final String SOURCE_BUCKET = "source-bucket";
     private static final String SOURCE_FILE = "source-file.txt";
     private static final String DESTINATION_BUCKET = "destination-bucket";

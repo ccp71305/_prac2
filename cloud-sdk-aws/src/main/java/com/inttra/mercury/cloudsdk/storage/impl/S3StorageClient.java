@@ -214,7 +214,6 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
      * Retrieves a list of objects stored in a specified S3 bucket.
      * The method handles pagination internally and processes the entire 
      * contents of the bucket, even if the number of objects exceeds 1000.
-     *
      * If the bucket does not exist or an error occurs during retrieval,
      * appropriate exceptions are handled, and logging is performed.
      *
