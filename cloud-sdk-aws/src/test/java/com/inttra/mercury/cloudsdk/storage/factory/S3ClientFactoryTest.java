@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.inttra.mercury.cloudsdk.storage.config.AwsStorageConfig;
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsCredentialsProviderWrapper;
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsHttpClientWrapper;
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsRegionWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsCredentialsProviderWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsHttpClientWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsRegionWrapper;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

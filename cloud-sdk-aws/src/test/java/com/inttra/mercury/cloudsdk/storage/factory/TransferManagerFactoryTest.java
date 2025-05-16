@@ -1,9 +1,9 @@
 package com.inttra.mercury.cloudsdk.storage.factory;
 
 import com.inttra.mercury.cloudsdk.storage.config.AwsStorageConfig;
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsHttpClientWrapper;
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsRegionWrapper;
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsCredentialsProviderWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsHttpClientWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsRegionWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsCredentialsProviderWrapper;
 import com.inttra.mercury.cloudsdk.storage.exception.StorageClientInitializationException;
 
 import org.junit.jupiter.api.AfterEach;

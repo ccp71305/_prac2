@@ -1,8 +1,8 @@
 package com.inttra.mercury.cloudsdk.storage.config;
 
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsCredentialsProviderWrapper;
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsRegionWrapper;
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsHttpClientWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsCredentialsProviderWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsRegionWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsHttpClientWrapper;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

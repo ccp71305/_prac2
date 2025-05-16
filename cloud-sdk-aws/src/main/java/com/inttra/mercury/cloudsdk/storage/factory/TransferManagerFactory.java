@@ -1,7 +1,7 @@
 package com.inttra.mercury.cloudsdk.storage.factory;
 
 import com.inttra.mercury.cloudsdk.Internal;
-import com.inttra.mercury.cloudsdk.storage.config.impl.AwsHttpClientWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsHttpClientWrapper;
 import com.inttra.mercury.cloudsdk.storage.util.StorageConfigConstants;
 import com.inttra.mercury.cloudsdk.storage.config.AwsStorageConfig;
 import com.inttra.mercury.cloudsdk.storage.api.StorageObjectTransferManager;

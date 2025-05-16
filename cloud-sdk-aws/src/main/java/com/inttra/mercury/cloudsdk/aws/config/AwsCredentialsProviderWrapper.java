@@ -1,4 +1,4 @@
-package com.inttra.mercury.cloudsdk.storage.config.impl;
+package com.inttra.mercury.cloudsdk.aws.config;
 
 import com.inttra.mercury.cloudsdk.storage.config.CredentialsProvider;
 import lombok.Getter;
