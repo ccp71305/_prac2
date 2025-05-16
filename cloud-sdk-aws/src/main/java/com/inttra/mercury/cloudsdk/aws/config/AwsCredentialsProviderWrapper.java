@@ -1,6 +1,6 @@
 package com.inttra.mercury.cloudsdk.aws.config;
 
-import com.inttra.mercury.cloudsdk.storage.config.CredentialsProvider;
+import com.inttra.mercury.cloudsdk.config.CredentialsProvider;
 import lombok.Getter;
 import software.amazon.awssdk.auth.credentials.AwsCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;

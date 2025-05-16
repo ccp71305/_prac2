@@ -1,6 +1,6 @@
 package com.inttra.mercury.cloudsdk.aws.config;
 
-import com.inttra.mercury.cloudsdk.storage.config.CloudStorageConfig;
+import com.inttra.mercury.cloudsdk.config.CloudStorageConfig;
 import lombok.Getter;
 import software.amazon.awssdk.retries.DefaultRetryStrategy;
 import software.amazon.awssdk.retries.api.RetryStrategy;

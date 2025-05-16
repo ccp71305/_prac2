@@ -1,4 +1,4 @@
-package com.inttra.mercury.cloudsdk.storage.config;
+package com.inttra.mercury.cloudsdk.config;
 
 import java.time.Instant;
 import java.util.Optional;

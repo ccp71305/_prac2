@@ -1,6 +1,6 @@
 package com.inttra.mercury.cloudsdk.aws.config;
 
-import com.inttra.mercury.cloudsdk.storage.config.CloudHttpClient;
+import com.inttra.mercury.cloudsdk.config.CloudHttpClient;
 import lombok.Getter;
 import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.async.SdkAsyncHttpClient;

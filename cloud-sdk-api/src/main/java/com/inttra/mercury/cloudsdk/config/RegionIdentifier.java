@@ -1,4 +1,4 @@
-package com.inttra.mercury.cloudsdk.storage.config;
+package com.inttra.mercury.cloudsdk.config;
 
 /**
  * Base interface for all cloud provider regions

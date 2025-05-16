@@ -1,4 +1,4 @@
-package com.inttra.mercury.cloudsdk.storage.config;
+package com.inttra.mercury.cloudsdk.config;
 
 /**
  * Generic interface for HTTP clients across different cloud providers.

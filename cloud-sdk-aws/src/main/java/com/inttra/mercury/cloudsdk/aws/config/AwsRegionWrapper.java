@@ -1,6 +1,6 @@
 package com.inttra.mercury.cloudsdk.aws.config;
 
-import com.inttra.mercury.cloudsdk.storage.config.RegionIdentifier;
+import com.inttra.mercury.cloudsdk.config.RegionIdentifier;
 import lombok.Getter;
 import software.amazon.awssdk.regions.Region;
 

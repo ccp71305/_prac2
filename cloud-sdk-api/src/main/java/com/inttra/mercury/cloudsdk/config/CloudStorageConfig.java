@@ -1,4 +1,4 @@
-package com.inttra.mercury.cloudsdk.storage.config;
+package com.inttra.mercury.cloudsdk.config;
 
 import java.net.URI;
 import java.time.Duration;
