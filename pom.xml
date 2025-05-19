@@ -16,7 +16,7 @@
     <module>cloud-sdk-api</module>
   </modules>
   <properties>
-    <dependency.version>1.R.01.015</dependency.version>
+    <dependency.version>1.R.01.016</dependency.version>
     <utils.dependency.version>1.R.01.003</utils.dependency.version>
     <maven-surefire-plugin.version>3.1.2</maven-surefire-plugin.version>
     <maven-failsafe-plugin.version>3.1.2</maven-failsafe-plugin.version>
@@ -26,7 +26,7 @@
     <aws.java.sdk.version>1.12.638</aws.java.sdk.version>
     <guice.version>7.0.0</guice.version>
     <lombok.version>1.18.28</lombok.version>
-    <dropwizard.version>4.0.10</dropwizard.version>
+    <dropwizard.version>4.0.13</dropwizard.version>
     <dropwizard-metrics-datadog>4.0.2</dropwizard-metrics-datadog>
     <jackson-dataformat-csv>2.16.2</jackson-dataformat-csv>
     <jackson-datatype-joda>2.16.2</jackson-datatype-joda>
