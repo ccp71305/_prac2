@@ -25,7 +25,7 @@ public interface StorageClient {
     String getContent(String bucket, String fileName, Charset charset);
     StorageObject getObject(String bucketName, String key);
     void deleteObject(String bucketName, String key);
-    List<StorageObject> listObjects(String bucketName);
+    List<StorageObject> listObjects(String bucketName, String keyPrefix);
     boolean objectExists(String bucketName, String key);
     boolean copyObject(String srcBucket, String srcFileName, String dstBucket, String dstFileName);
     

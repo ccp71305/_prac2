@@ -2,7 +2,7 @@ package com.inttra.mercury.cloudsdk.paramstore.main;
 
 //For experimenting and testing only. Do not push to production
 
-import com.inttra.mercury.cloudsdk.paramstore.api.Parameter;
+import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameter;
 import com.inttra.mercury.cloudsdk.paramstore.api.ParameterStore;
 import com.inttra.mercury.cloudsdk.paramstore.model.ParameterType;
 
@@ -20,8 +20,8 @@ public class Main {
     }
     
     public String getConfigValue(String key) {
-        Parameter parameter = parameterStore.getParameter(configPath + "/" + key);
-        return parameter.getValue();
+        CloudParameter parameter = parameterStore.getParameter(configPath + "/" + key).orElse(null);
+        return parameter !=null ? parameter.getValue() : null;
     }
     
     public void setConfigValue(String key, String value) {
@@ -29,11 +29,11 @@ public class Main {
     }
     
     public Map<String, String> getAllConfigurations() {
-        List<Parameter> parameters = parameterStore.getParametersByPath(configPath, true, false);
+        List<CloudParameter> parameters = parameterStore.getParametersByPath(configPath, true, false);
         return parameters.stream()
             .collect(Collectors.toMap(
                 param -> param.getName().substring(configPath.length() + 1),
-                Parameter::getValue
+                CloudParameter::getValue
             ));
     }
 }

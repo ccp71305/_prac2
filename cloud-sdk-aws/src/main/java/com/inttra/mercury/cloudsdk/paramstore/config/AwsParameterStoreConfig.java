@@ -1,18 +1,48 @@
 package com.inttra.mercury.cloudsdk.paramstore.config;
 
-import lombok.Data;
-import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
-import software.amazon.awssdk.regions.Region;
+import com.inttra.mercury.cloudsdk.aws.config.BaseAwsConfig;
+import lombok.Getter;
 
-import java.net.URI;
 import java.time.Duration;
 
-@Data
-public class AwsParameterStoreConfig {
-    private final Region region= null;
-    private final URI endpointOverride = null;
-    private final AwsCredentialsProvider credentialsProvider = null;
-    private final Duration clientExecutionTimeout = null;
+@Getter
+public class AwsParameterStoreConfig extends BaseAwsConfig {
     
-    // Builder pattern implementation...
+    private final Duration clientExecutionTimeout;
+    
+    private AwsParameterStoreConfig(Builder builder) {
+        super(builder, false); // false: use sync client for SSM
+        this.clientExecutionTimeout = builder.clientExecutionTimeout;
+    }
+    
+    public static Builder builder() {
+        return new Builder();
+    }
+    
+    public static final class Builder extends BaseAwsConfigBuilder<Builder, AwsParameterStoreConfig> {
+        private Duration clientExecutionTimeout;
+        
+        public Builder clientExecutionTimeout(Duration timeout) {
+            this.clientExecutionTimeout = timeout;
+            return this;
+        }
+        
+        @Override
+        public AwsParameterStoreConfig build() {
+            validateBaseConfig();
+            validateClientExecutionTimeout();
+            return new AwsParameterStoreConfig(this);
+        }
+        
+        @Override
+        protected Builder builder() {
+            return this;
+        }
+        
+        private void validateClientExecutionTimeout() {
+            if (clientExecutionTimeout == null || clientExecutionTimeout.isNegative() || clientExecutionTimeout.isZero()) {
+                throw new IllegalArgumentException("Client execution timeout must be a positive duration.");
+            }
+        }
+    }
 }
