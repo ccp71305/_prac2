@@ -1,10 +1,11 @@
 package com.inttra.mercury.cloudsdk.paramstore.impl;
 
 import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameter;
-import com.inttra.mercury.cloudsdk.paramstore.api.ParameterStore;
+import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameterStore;
+import com.inttra.mercury.cloudsdk.paramstore.model.CloudParameterType;
 import com.inttra.mercury.cloudsdk.paramstore.transform.ParameterTransformation;
 import com.inttra.mercury.cloudsdk.paramstore.transform.impl.SsmParameterTransformation;
-import com.inttra.mercury.cloudsdk.storage.exception.ParameterStoreException;
+import com.inttra.mercury.cloudsdk.paramstore.exception.ParameterStoreException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,6 +17,7 @@ import software.amazon.awssdk.services.ssm.model.*;
 
 import org.yaml.snakeyaml.Yaml;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Collections;
@@ -30,15 +32,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
-class SsmParameterStoreTest {
+class SsmCloudParameterStoreTest {
     
     private SsmClient ssmClient;
-    private SsmParameterStore ssmParameterStore;
+    private SsmCloudParameterStore ssmParameterStore;
     
     @BeforeEach
     void setUp() {
         ssmClient = mock(SsmClient.class);
-        ssmParameterStore = new SsmParameterStore(ssmClient,
+        ssmParameterStore = new SsmCloudParameterStore(ssmClient,
             List.of(new SsmParameterTransformation()));
     }
     
@@ -114,7 +116,7 @@ class SsmParameterStoreTest {
         ssmParameterStore.putParameter(
             request.name(),
             request.value(),
-            com.inttra.mercury.cloudsdk.paramstore.model.ParameterType.valueOf(request.type().name()),
+            CloudParameterType.valueOf(request.type().name()),
             request.overwrite()
         );
         
@@ -142,7 +144,7 @@ class SsmParameterStoreTest {
         
         ParameterStoreException thrown = assertThrows(
             ParameterStoreException.class,
-            () -> ssmParameterStore.putParameter("name", "value", com.inttra.mercury.cloudsdk.paramstore.model.ParameterType.STRING, true)
+            () -> ssmParameterStore.putParameter("name", "value", CloudParameterType.STRING, true)
         );
         assertThat(thrown).hasMessageContaining(expectedMessage);
     }    
@@ -152,7 +154,7 @@ class SsmParameterStoreTest {
         String paramName = "testParam";
         String paramValue = "testValue";
         
-        com.inttra.mercury.cloudsdk.paramstore.model.ParameterType paramType = com.inttra.mercury.cloudsdk.paramstore.model.ParameterType.STRING;
+        CloudParameterType paramType = CloudParameterType.STRING;
         
         boolean overwrite = true;
         
@@ -246,6 +248,7 @@ class SsmParameterStoreTest {
         assertThat(parameters).isEmpty();
     }
     
+    @SuppressWarnings("unchecked")
     @Test
     void loadConfigFromYamlWithSsmPlaceholders() {
         String paramName = "testParam";
@@ -275,10 +278,13 @@ class SsmParameterStoreTest {
         ssmParameterStore.replacePlaceholders(config);
         
         // Assert that the placeholder has been replaced with the actual value
-        Map<String, Object> databaseConfig = (Map<String, Object>) config.get("database");
+        Object databaseConfigObject = config.get("database");
+        assertThat(databaseConfigObject).isInstanceOf(Map.class);
+        Map<String, Object> databaseConfig = (Map<String, Object>) databaseConfigObject;
         assertThat(databaseConfig.get("url")).isEqualTo(paramValue);
     }
     
+    @SuppressWarnings("unchecked")
     @Test
     void loadConfigFromYamlWithMultiplePlaceholdersInValue() {
         String paramName1 = "param1";
@@ -325,10 +331,13 @@ class SsmParameterStoreTest {
         
         ssmParameterStore.replacePlaceholders(config);
         
-        Map<String, Object> databaseConfig = (Map<String, Object>) config.get("database");
+        Object databaseConfigObject = config.get("database");
+        assertThat(databaseConfigObject).isInstanceOf(Map.class);
+        Map<String, Object> databaseConfig = (Map<String, Object>) databaseConfigObject;
         assertThat(databaseConfig.get("url")).isEqualTo(paramValue1 + ":" + paramValue2);
     }
     
+    @SuppressWarnings("unchecked")
     @Test
     void loadConfigFromYamlWithUnsupportedPlaceholderFormat() {
         
@@ -343,6 +352,7 @@ class SsmParameterStoreTest {
         
         ssmParameterStore.replacePlaceholders(config);
         
+        @SuppressWarnings("unchecked")
         Map<String, Object> databaseConfig = (Map<String, Object>) config.get("database");
         assertThat(databaseConfig.get("url")).isEqualTo("${ssm:unsupported}"); // Placeholder remains unchanged
     }
@@ -358,27 +368,6 @@ class SsmParameterStoreTest {
         Map<String, Object> config = yaml.load(inputStream);
         
         assertThat(config).isNullOrEmpty(); 
-    }
-    
-    @Test
-    void replacePlaceholders_withNestedMap() {
-        Map<String, Object> config = new HashMap<>();
-        Map<String, Object> nested = new HashMap<>();
-        nested.put("key", "${awsps:nestedParam}");
-        config.put("outer", nested);
-        
-        Parameter ssmParameter = Parameter.builder()
-            .name("nestedParam")
-            .value("nestedValue")
-            .type(com.inttra.mercury.cloudsdk.paramstore.model.ParameterType.STRING.name())
-            .build();
-        GetParameterResponse response = GetParameterResponse.builder()
-            .parameter(ssmParameter)
-            .build();
-        when(ssmClient.getParameter(any(GetParameterRequest.class))).thenReturn(response);
-        
-        ssmParameterStore.replacePlaceholders(config);
-        assertThat(((Map<?, ?>) config.get("outer")).get("key")).isEqualTo("nestedValue");
     }
     
     @Test
@@ -408,15 +397,267 @@ class SsmParameterStoreTest {
                 return Pattern.compile("\\$\\{custom:(.+?)}");
             }
             @Override
-            public Optional<String> transform(String placeholder, ParameterStore store) {
+            public Optional<String> transform(String placeholder, CloudParameterStore store) {
                 return Optional.of("customValue");
             }
         };
-        SsmParameterStore store = new SsmParameterStore(ssmClient, List.of(custom));
+        SsmCloudParameterStore store = new SsmCloudParameterStore(ssmClient, List.of(custom));
         Map<String, Object> config = new HashMap<>();
         config.put("key", "${custom:foo}");
         store.replacePlaceholders(config);
         assertThat(config.get("key")).isEqualTo("customValue");
+    }
+    
+    @Test
+    void replacePlaceholders_withNestedMap() {
+        Map<String, Object> config = new HashMap<>();
+        Map<String, Object> nested = new HashMap<>();
+        nested.put("key", "${awsps:nestedParam}");
+        config.put("outer", nested);
+        
+        Parameter ssmParameter = Parameter.builder()
+            .name("nestedParam")
+            .value("nestedValue")
+            .build();
+        GetParameterResponse response = GetParameterResponse.builder()
+            .parameter(ssmParameter)
+            .build();
+        when(ssmClient.getParameter(any(GetParameterRequest.class))).thenReturn(response);
+        
+        ssmParameterStore.replacePlaceholders(config);
+        
+        assertThat(((Map<?, ?>) config.get("outer")).get("key")).isEqualTo("nestedValue");
+    }
+    
+    @Test
+    void replacePlaceholders_withList() {
+        Map<String, Object> config = new HashMap<>();
+        List<Object> list = new ArrayList<>();
+        list.add("${awsps:param1}");
+        list.add("plainValue");
+        config.put("list", list);
+        
+        Parameter ssmParameter = Parameter.builder()
+            .name("param1")
+            .value("value1")
+            .build();
+        GetParameterResponse response = GetParameterResponse.builder()
+            .parameter(ssmParameter)
+            .build();
+        when(ssmClient.getParameter(any(GetParameterRequest.class))).thenReturn(response);
+        
+        ssmParameterStore.replacePlaceholders(config);
+        
+        assertThat(((List<?>) config.get("list")).get(0)).isEqualTo("value1");
+        assertThat(((List<?>) config.get("list")).get(1)).isEqualTo("plainValue");
+    }
+    
+    @Test
+    void replacePlaceholders_withNullConfig() {
+        assertDoesNotThrow(() -> ssmParameterStore.replacePlaceholders(null));
+    }
+    
+    @Test
+    void replacePlaceholders_withEmptyConfig() {
+        Map<String, Object> config = new HashMap<>();
+        assertDoesNotThrow(() -> ssmParameterStore.replacePlaceholders(config));
+        assertThat(config).isEmpty();
+    }
+    
+    @Test
+    void replacePlaceholders_withMultiplePlaceholdersInValue() {
+        Map<String, Object> config = new HashMap<>();
+        config.put("key", "${awsps:param1}:${awsps:param2}");
+        
+        Parameter param1 = Parameter.builder()
+            .name("param1")
+            .value("value1")
+            .build();
+        Parameter param2 = Parameter.builder()
+            .name("param2")
+            .value("value2")
+            .build();
+        
+        when(ssmClient.getParameter(GetParameterRequest.builder()
+            .name("param1")
+            .withDecryption(true)
+            .build()))
+            .thenReturn(GetParameterResponse.builder().parameter(param1).build());
+        
+        when(ssmClient.getParameter(GetParameterRequest.builder()
+            .name("param2")
+            .withDecryption(true)
+            .build()))
+            .thenReturn(GetParameterResponse.builder().parameter(param2).build());
+        
+        ssmParameterStore.replacePlaceholders(config);
+        
+        assertThat(config.get("key")).isEqualTo("value1:value2");
+    }
+    
+    @Test
+    void describeParameters_noPrefix() {
+        testDescribeParameters(null, false);
+    }
+    
+    @Test
+    void describeParameters_withPrefix() {
+        testDescribeParameters("/test/prefix", true);
+    }
+    
+    private void testDescribeParameters(String prefix, boolean usePrefix) {
+        // Setup test data
+        ParameterMetadata param = ParameterMetadata.builder()
+            .name(prefix != null ? prefix + "/testParam" : "/testParam")
+            .build();
+        
+        // Mock response
+        DescribeParametersResponse response = DescribeParametersResponse.builder()
+            .parameters(param)
+            .build();
+        
+        // Setup mock behavior
+        when(ssmClient.describeParameters(any(DescribeParametersRequest.class)))
+            .thenReturn(response);
+        
+        // Execute method
+        List<String> parameters = usePrefix ?
+            ssmParameterStore.describeParameters(prefix) :
+            ssmParameterStore.describeParameters();
+        
+        // Verify results
+        assertThat(parameters)
+            .hasSize(1)
+            .containsExactly(param.name());
+        
+        // Verify mock interactions
+        ArgumentCaptor<DescribeParametersRequest> requestCaptor = ArgumentCaptor.forClass(DescribeParametersRequest.class);
+        verify(ssmClient).describeParameters(requestCaptor.capture());
+        
+        DescribeParametersRequest capturedRequest = requestCaptor.getValue();
+        if (usePrefix) {
+            assertThat(capturedRequest.parameterFilters())
+                .hasSize(1)
+                .allSatisfy(filter -> {
+                    assertThat(filter.key()).isEqualTo("Name");
+                    assertThat(filter.option()).isEqualTo("BeginsWith");
+                    assertThat(filter.values()).containsExactly(prefix);
+                });
+        } else {
+            assertThat(capturedRequest.parameterFilters()).isEmpty();
+        }
+    }
+    
+    @ParameterizedTest
+    @MethodSource("provideDescribeParametersTestData")
+    void describeParameters(String prefix, List<ParameterMetadata> parameters, String nextToken, List<String> expectedNames) {
+        // Mock first response
+        DescribeParametersResponse.Builder responseBuilder = DescribeParametersResponse.builder()
+            .parameters(parameters);
+        if (nextToken != null) {
+            responseBuilder.nextToken(nextToken);
+        }
+        
+        // Setup mock behavior
+        when(ssmClient.describeParameters(any(DescribeParametersRequest.class)))
+            .thenReturn(responseBuilder.build());
+        
+        // Execute method
+        List<String> actualNames = prefix == null ?
+            ssmParameterStore.describeParameters() :
+            ssmParameterStore.describeParameters(prefix);
+        
+        // Verify results
+        assertThat(actualNames)
+            .hasSize(expectedNames.size())
+            .containsExactlyElementsOf(expectedNames);
+        
+        // Verify mock interactions
+        ArgumentCaptor<DescribeParametersRequest> requestCaptor = ArgumentCaptor.forClass(DescribeParametersRequest.class);
+        verify(ssmClient).describeParameters(requestCaptor.capture());
+        
+        DescribeParametersRequest capturedRequest = requestCaptor.getValue();
+        if (prefix != null) {
+            assertThat(capturedRequest.parameterFilters())
+                .hasSize(1)
+                .allSatisfy(filter -> {
+                    assertThat(filter.key()).isEqualTo("Name");
+                    assertThat(filter.option()).isEqualTo("BeginsWith");
+                    assertThat(filter.values()).containsExactly(prefix);
+                });
+        } else {
+            assertThat(capturedRequest.parameterFilters()).isEmpty();
+        }
+    }
+    
+    private static Stream<Arguments> provideDescribeParametersTestData() {
+        return Stream.of(
+            // Test case 1: No prefix, single parameter
+            Arguments.of(
+                null,
+                List.of(ParameterMetadata.builder().name("/test/param1").build()),
+                null,
+                List.of("/test/param1")
+            ),
+            // Test case 2: With prefix, single parameter
+            Arguments.of(
+                "/test/prefix",
+                List.of(ParameterMetadata.builder().name("/test/prefix/param").build()),
+                null,
+                List.of("/test/prefix/param")
+            ),
+            // Test case 3: No prefix, multiple parameters
+            Arguments.of(
+                null,
+                List.of(
+                    ParameterMetadata.builder().name("/test/param1").build(),
+                    ParameterMetadata.builder().name("/test/param2").build()
+                ),
+                null,
+                List.of("/test/param1", "/test/param2")
+            ),
+            // Test case 4: Empty response
+            Arguments.of(
+                null,
+                Collections.emptyList(),
+                null,
+                Collections.emptyList()
+            )
+        );
+    }
+    
+    @ParameterizedTest
+    @MethodSource("provideDescribeParametersExceptions")
+    void describeParameters_throwsException(SsmException exception, String expectedMessage) {
+        // Setup mock to throw exception
+        when(ssmClient.describeParameters(any(DescribeParametersRequest.class)))
+            .thenThrow(exception);
+        
+        // Verify exception is thrown with correct message
+        ParameterStoreException thrown = assertThrows(
+            ParameterStoreException.class,
+            () -> ssmParameterStore.describeParameters()
+        );
+        
+        assertThat(thrown)
+            .hasMessageContaining(expectedMessage);
+    }
+    
+    private static Stream<Arguments> provideDescribeParametersExceptions() {
+        return Stream.of(
+            Arguments.of(
+                SsmException.builder().message("Access denied").build(),
+                "Failed to describe parameters"
+            ),
+            Arguments.of(
+                SsmException.builder().message("Invalid parameter").build(),
+                "Failed to describe parameters"
+            ),
+            Arguments.of(
+                SsmException.builder().message("Service unavailable").build(),
+                "Failed to describe parameters"
+            )
+        );
     }
 }
 

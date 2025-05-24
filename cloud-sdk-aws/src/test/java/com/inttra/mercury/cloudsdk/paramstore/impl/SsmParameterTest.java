@@ -1,6 +1,6 @@
 package com.inttra.mercury.cloudsdk.paramstore.impl;
 
-import com.inttra.mercury.cloudsdk.paramstore.model.ParameterType;
+import com.inttra.mercury.cloudsdk.paramstore.model.CloudParameterType;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.ssm.model.Parameter;
 
@@ -25,7 +25,7 @@ class SsmParameterTest {
         
         assertThat(param.getName()).isEqualTo("paramName");
         assertThat(param.getValue()).isEqualTo("paramValue");
-        assertThat(param.getType()).isEqualTo(ParameterType.STRING);
+        assertThat(param.getType()).isEqualTo(CloudParameterType.STRING);
         assertThat(param.getLastModifiedDate()).isEqualTo(Instant.parse("2024-01-01T00:00:00Z"));
         assertThat(param.getVersion()).isEqualTo("42");
         assertThat(param.getArn()).isEqualTo("arn:aws:ssm:region:account:parameter/paramName");
@@ -38,7 +38,7 @@ class SsmParameterTest {
         
         SsmParameter param = new SsmParameter(awsParam);
         
-        assertThat(param.getType()).isEqualTo(ParameterType.UNKNOWN);
+        assertThat(param.getType()).isEqualTo(CloudParameterType.UNKNOWN);
     }
     
     @Test

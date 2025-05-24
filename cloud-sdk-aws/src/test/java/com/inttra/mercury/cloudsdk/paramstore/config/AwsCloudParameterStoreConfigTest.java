@@ -16,7 +16,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.*;
 
-class AwsParameterStoreConfigTest {
+class AwsCloudParameterStoreConfigTest {
     
     private static final AwsCredentialsProviderWrapper VALID_CREDENTIALS =
         new AwsCredentialsProviderWrapper(StaticCredentialsProvider.create(AwsBasicCredentials.create("key", "secret")));
@@ -66,22 +66,43 @@ class AwsParameterStoreConfigTest {
             .hasMessageContaining("CredentialsProvider");
     }
     
+    @Test
+    @DisplayName("Should use default clientExecutionTimeout when not set")
+    void build_withoutTimeout_shouldUseDefault() {
+        AwsParameterStoreConfig config = AwsParameterStoreConfig.builder()
+            .region(VALID_REGION)
+            .credentialsProvider(VALID_CREDENTIALS)
+            .build();
+        
+        assertThat(config.getClientExecutionTimeout()).isEqualTo(Duration.ofSeconds(10));
+    }
+    
+    @Test
+    @DisplayName("Should use provided clientExecutionTimeout when set")
+    void build_withCustomTimeout_shouldUseProvided() {
+        Duration customTimeout = Duration.ofSeconds(30);
+        AwsParameterStoreConfig config = AwsParameterStoreConfig.builder()
+            .region(VALID_REGION)
+            .credentialsProvider(VALID_CREDENTIALS)
+            .clientExecutionTimeout(customTimeout)
+            .build();
+        
+        assertThat(config.getClientExecutionTimeout()).isEqualTo(customTimeout);
+    }
+    
     @ParameterizedTest
-    @MethodSource("invalidTimeouts")
-    @DisplayName("Should fail if clientExecutionTimeout is null, zero, or negative")
-    void build_withInvalidTimeout_shouldFail(Duration timeout) {
+    @ValueSource(longs = {0, -1})
+    @DisplayName("Should fail if clientExecutionTimeout is zero or negative")
+    void build_withInvalidTimeout_shouldFail(long seconds) {
         assertThatThrownBy(() -> AwsParameterStoreConfig.builder()
             .region(VALID_REGION)
             .credentialsProvider(VALID_CREDENTIALS)
-            .clientExecutionTimeout(timeout)
+            .clientExecutionTimeout(Duration.ofSeconds(seconds))
             .build())
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("timeout");
+            .hasMessageContaining("Client execution timeout must be a positive duration");
     }
     
-    static Stream<Duration> invalidTimeouts() {
-        return Stream.of(null, Duration.ZERO, Duration.ofSeconds(-1));
-    }
     
     @Test
     @DisplayName("Should use default values for optional fields")

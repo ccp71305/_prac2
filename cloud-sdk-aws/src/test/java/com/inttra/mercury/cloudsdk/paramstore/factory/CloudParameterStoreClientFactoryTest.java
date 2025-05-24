@@ -1,9 +1,9 @@
 package com.inttra.mercury.cloudsdk.paramstore.factory;
 
 import com.inttra.mercury.cloudsdk.aws.config.AwsRegionWrapper;
-import com.inttra.mercury.cloudsdk.paramstore.api.ParameterStore;
+import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameterStore;
 import com.inttra.mercury.cloudsdk.paramstore.config.AwsParameterStoreConfig;
-import com.inttra.mercury.cloudsdk.paramstore.impl.SsmParameterStore;
+import com.inttra.mercury.cloudsdk.paramstore.impl.SsmCloudParameterStore;
 import com.inttra.mercury.cloudsdk.paramstore.transform.impl.SsmParameterTransformation;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -18,7 +18,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-class ParameterStoreClientFactoryTest {
+class CloudParameterStoreClientFactoryTest {
     
     static Stream<AwsParameterStoreConfig> configProvider() {
         AwsParameterStoreConfig config1 = mock(AwsParameterStoreConfig.class);
@@ -48,21 +48,21 @@ class ParameterStoreClientFactoryTest {
     @ParameterizedTest
     @MethodSource("configProvider")
     void createParameterStore_returnsSsmParameterStore(AwsParameterStoreConfig config) throws NoSuchFieldException, IllegalAccessException{
-        ParameterStore store = ParameterStoreClientFactory.createParameterStore(config);
+        CloudParameterStore store = ParameterStoreClientFactory.createParameterStore(config);
         
-        assertThat(store).isInstanceOf(SsmParameterStore.class);
+        assertThat(store).isInstanceOf(SsmCloudParameterStore.class);
         
-        SsmParameterStore ssmStore = (SsmParameterStore) store;
+        SsmCloudParameterStore ssmStore = (SsmCloudParameterStore) store;
         
         // Check that the transformations list contains SsmParameterTransformation
-        var field = SsmParameterStore.class.getDeclaredField("transformations");
+        var field = SsmCloudParameterStore.class.getDeclaredField("transformations");
         field.setAccessible(true);
         List<?> transformations = (List<?>) field.get(ssmStore);
         assertThat(transformations).hasSize(1);
         assertThat(transformations.get(0)).isInstanceOf(SsmParameterTransformation.class);
         
         // Check that the ssmClient field is not null
-        var ssmClientField = SsmParameterStore.class.getDeclaredField("ssmClient");
+        var ssmClientField = SsmCloudParameterStore.class.getDeclaredField("ssmClient");
         ssmClientField.setAccessible(true);
         Object ssmClient = ssmClientField.get(ssmStore);
         assertThat(ssmClient).isNotNull();

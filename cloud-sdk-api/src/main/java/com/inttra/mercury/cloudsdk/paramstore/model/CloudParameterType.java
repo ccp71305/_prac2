@@ -1,6 +1,9 @@
 package com.inttra.mercury.cloudsdk.paramstore.model;
 
-public enum ParameterType {
+/**
+ * Enum representing the types of parameters supported by the cloud parameter store.
+ */
+public enum CloudParameterType {
     STRING,
     STRING_LIST,
     SECURE_STRING,
