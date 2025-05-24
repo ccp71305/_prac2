@@ -12,7 +12,6 @@ import software.amazon.awssdk.regions.Region;
 
 import java.net.URI;
 import java.time.Duration;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.*;
 

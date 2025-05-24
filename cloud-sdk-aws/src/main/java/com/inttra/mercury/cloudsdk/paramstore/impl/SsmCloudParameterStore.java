@@ -310,7 +310,7 @@ public class SsmCloudParameterStore implements CloudParameterStore {
         String result = value;
         for (ParameterTransformation transformation : transformations) {
             Matcher matcher = transformation.getPattern().matcher(result);
-            StringBuffer sb = new StringBuffer();
+            StringBuilder sb = new StringBuilder();
             while (matcher.find()) {
                 String placeholder = matcher.group(1);
                 Optional<String> replacement = transformation.transform(placeholder, this);

@@ -19,7 +19,7 @@ public class SsmParameterTransformation implements ParameterTransformation {
     /**
      * Regular expression pattern to match placeholders in the format `${awsps:<parameter-name>}`.
      */
-    private static final Pattern SSM_PATTERN = Pattern.compile("\\$\\{awsps:([a-zA-Z0-9\\-]+)\\}");
+    private static final Pattern SSM_PATTERN = Pattern.compile("\\$\\{awsps:([a-zA-Z0-9\\-]+)}");
     
     /**
      * Returns the regular expression pattern used to identify placeholders.

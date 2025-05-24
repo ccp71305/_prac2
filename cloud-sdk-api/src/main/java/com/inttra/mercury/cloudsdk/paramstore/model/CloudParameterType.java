@@ -8,5 +8,5 @@ public enum CloudParameterType {
     STRING_LIST,
     SECURE_STRING,
     UNKNOWN_TO_SDK_VERSION,
-    UNKNOWN;
+    UNKNOWN
 }

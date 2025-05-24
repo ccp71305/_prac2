@@ -1,11 +1,9 @@
 package com.inttra.mercury.cloudsdk.paramstore.config;
 
 import com.inttra.mercury.cloudsdk.aws.config.BaseAwsConfig;
-import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameterStore;
 import lombok.Getter;
 
 import java.time.Duration;
-import java.util.Optional;
 
 /**
  * Configuration class for AWS Parameter Store.

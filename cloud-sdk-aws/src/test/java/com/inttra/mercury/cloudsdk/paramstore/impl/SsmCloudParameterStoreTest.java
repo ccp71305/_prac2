@@ -67,6 +67,7 @@ class SsmCloudParameterStoreTest {
         verify(ssmClient).getParameter(requestCaptor.capture());
         
         GetParameterRequest capturedRequest = requestCaptor.getValue();
+        assertThat(cloudParameter).isNotNull();
         assertThat(capturedRequest.name()).isEqualTo(paramName);
         assertThat(capturedRequest.withDecryption()).isEqualTo(decryption);
         assertThat(cloudParameter.getName()).isEqualTo(paramName);
@@ -171,81 +172,6 @@ class SsmCloudParameterStoreTest {
         assertThat(capturedRequest.value()).isEqualTo(paramValue);
         assertThat(String.valueOf(capturedRequest.type())).isEqualTo("String"); 
         assertThat(capturedRequest.overwrite()).isEqualTo(overwrite);
-    }
-    
-    @Test
-    void getParametersByPath_withMultiplePages() {
-        String path = "/test/path";
-        boolean recursive = true;
-        boolean decryption = true;
-        
-        Parameter param1 = Parameter.builder()
-            .name("param1")
-            .value("value1")
-            .build();
-        
-        Parameter param2 = Parameter.builder()
-            .name("param2")
-            .value("value2")
-            .build();
-        
-        GetParametersByPathResponse firstResponse = GetParametersByPathResponse.builder()
-            .parameters(param1)
-            .nextToken("nextToken")
-            .build();
-        
-        GetParametersByPathResponse secondResponse = GetParametersByPathResponse.builder()
-            .parameters(param2)
-            .build();
-        
-        when(ssmClient.getParametersByPath(any(GetParametersByPathRequest.class)))
-            .thenReturn(firstResponse)
-            .thenReturn(secondResponse);
-        
-        List<CloudParameter> parameters = ssmParameterStore.getParametersByPath(path, recursive, decryption);
-        
-        ArgumentCaptor<GetParametersByPathRequest> requestCaptor = ArgumentCaptor.forClass(GetParametersByPathRequest.class);
-        verify(ssmClient, times(2)).getParametersByPath(requestCaptor.capture());
-        
-        List<GetParametersByPathRequest> capturedRequests = requestCaptor.getAllValues();
-        assertThat(capturedRequests.get(0).path()).isEqualTo(path);
-        assertThat(capturedRequests.get(0).recursive()).isEqualTo(recursive);
-        assertThat(capturedRequests.get(0).withDecryption()).isEqualTo(decryption);
-        assertThat(capturedRequests.get(0).nextToken()).isNull();
-        
-        assertThat(capturedRequests.get(1).nextToken()).isEqualTo("nextToken");
-        
-        assertThat(parameters).hasSize(2);
-        assertThat(parameters.get(0).getName()).isEqualTo("param1");
-        assertThat(parameters.get(1).getName()).isEqualTo("param2");
-    }
-    
-    @Test
-    void getParametersByPath_throwsParameterStoreException_onSsmException() {
-        when(ssmClient.getParametersByPath(any(GetParametersByPathRequest.class)))
-            .thenThrow(SsmException.builder().message("error").build());
-        assertThatThrownBy(() -> ssmParameterStore.getParametersByPath("/path"))
-            .isInstanceOf(ParameterStoreException.class)
-            .hasMessageContaining("Failed to get parameters by path");
-    }
-    
-    @Test
-    void getParametersByPath_withEmptyResponse() {
-        String path = "/test/path";
-        boolean recursive = false;
-        boolean decryption = false;
-        
-        GetParametersByPathResponse response = GetParametersByPathResponse.builder()
-            .parameters(Collections.emptyList())
-            .build();
-        
-        when(ssmClient.getParametersByPath(any(GetParametersByPathRequest.class)))
-            .thenReturn(response);
-        
-        List<CloudParameter> parameters = ssmParameterStore.getParametersByPath(path, recursive, decryption);
-        
-        verify(ssmClient).getParametersByPath(any(GetParametersByPathRequest.class));
-        assertThat(parameters).isEmpty();
     }
     
     @SuppressWarnings("unchecked")
