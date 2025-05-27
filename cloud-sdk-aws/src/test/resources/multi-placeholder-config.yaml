@@ -1,0 +1,2 @@
+database:
+  url: "${awsps:param1}:${awsps:param2}"

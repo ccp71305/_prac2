@@ -227,7 +227,7 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
      *         - The bucket does not exist. 
      */
     @Override
-    public List<StorageObject> listObjects(String bucketName) {
+    public List<StorageObject> listObjects(String bucketName, String keyPrefix) {
         validateBucketName(bucketName);
         
         List<StorageObject> allObjects = new ArrayList<>();
@@ -235,12 +235,14 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
         
         try {
             do {
-                ListObjectsV2Response response = fetchObjectsList(bucketName, continuationToken);
+                ListObjectsV2Response response = fetchObjectsList(bucketName, keyPrefix, continuationToken);
                 processS3Objects(bucketName, response.contents(), allObjects);
                 continuationToken = response.isTruncated() ? response.nextContinuationToken() : null;
             } while (continuationToken != null);
             
-            log.info("Number of StorageObjects retrieved = {}", allObjects.size());
+            
+            log.info("Number of StorageObjects retrieved{}: {}",
+                (keyPrefix != null ? " with prefix '" + keyPrefix + "'" : ""), allObjects.size());
             return allObjects;
             
         } catch (NoSuchBucketException e) {
@@ -259,10 +261,15 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
         }
     }
     
-    private ListObjectsV2Response fetchObjectsList(String bucketName, String continuationToken) {
+    private ListObjectsV2Response fetchObjectsList(String bucketName, String keyPrefix, String continuationToken) {
         ListObjectsV2Request.Builder requestBuilder = ListObjectsV2Request.builder()
             .bucket(bucketName)
             .maxKeys(MAX_KEYS_PER_REQUEST);
+        
+        
+        if (keyPrefix != null && !keyPrefix.isEmpty()) {
+            requestBuilder.prefix(keyPrefix);
+        }
         
         if (continuationToken != null) {
             requestBuilder.continuationToken(continuationToken);

@@ -1,0 +1,4 @@
+database:
+  url: "${awsps:testParam}"
+  username: "admin"
+  password: "password"

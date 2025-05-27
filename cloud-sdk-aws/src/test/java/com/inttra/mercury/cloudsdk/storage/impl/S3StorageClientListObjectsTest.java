@@ -31,6 +31,7 @@ import static org.mockito.Mockito.when;
 public class S3StorageClientListObjectsTest {
     
     private static final String TEST_BUCKET_NAME = "sdk-bucket";
+    private static final String TEST_KEY_PREFIX = "sdk-key";
     private static final String SDK_ERROR_MESSAGE = "AWS SDK client error";
     
     private S3Client s3ClientMock;
@@ -49,7 +50,7 @@ public class S3StorageClientListObjectsTest {
     
     @Test
     void testListObjectsWithNullBucketName() {
-        assertThatThrownBy(() -> s3StorageClient.listObjects(null))
+        assertThatThrownBy(() -> s3StorageClient.listObjects(null, "key1"))
             .isInstanceOf(IllegalArgumentException.class);
     }
     
@@ -77,7 +78,7 @@ public class S3StorageClientListObjectsTest {
                 }
             });
         
-        List<StorageObject> storageObjects = s3StorageClient.listObjects(TEST_BUCKET_NAME);
+        List<StorageObject> storageObjects = s3StorageClient.listObjects(TEST_BUCKET_NAME, TEST_KEY_PREFIX);
         
         assertThat(storageObjects)
             .hasSize(2)
@@ -90,7 +91,7 @@ public class S3StorageClientListObjectsTest {
         when(s3ClientMock.listObjectsV2(any(ListObjectsV2Request.class)))
             .thenThrow(S3Exception.builder().message("Some AWS S3 service error").build());
         
-        assertThatThrownBy(() -> s3StorageClient.listObjects(TEST_BUCKET_NAME))
+        assertThatThrownBy(() -> s3StorageClient.listObjects(TEST_BUCKET_NAME, TEST_KEY_PREFIX))
             .isInstanceOf(S3OperationException.class)
             .hasCauseInstanceOf(S3Exception.class)
             .hasMessageContaining("Some AWS S3 service error");
@@ -103,7 +104,7 @@ public class S3StorageClientListObjectsTest {
         when(s3ClientMock.listObjectsV2(any(ListObjectsV2Request.class)))
             .thenReturn(ListObjectsV2Response.builder().contents(new ArrayList<>()).isTruncated(false).build());
         
-        List<StorageObject> storageObjects = s3StorageClient.listObjects(bucketName);
+        List<StorageObject> storageObjects = s3StorageClient.listObjects(bucketName, null);
         
         assertThat(storageObjects).isNotNull().isEmpty();
         
@@ -122,7 +123,7 @@ public class S3StorageClientListObjectsTest {
             .when(s3ClientMock)
             .listObjectsV2(any(ListObjectsV2Request.class));
         
-        List<StorageObject> storageObjects = s3StorageClient.listObjects(bucketName);
+        List<StorageObject> storageObjects = s3StorageClient.listObjects(bucketName, null);
         
         assertThat(storageObjects).isNotNull().isEmpty();
         
@@ -139,7 +140,7 @@ public class S3StorageClientListObjectsTest {
         when(s3ClientMock.listObjectsV2(any(ListObjectsV2Request.class)))
             .thenThrow(S3Exception.builder().message("Service error").build());
         
-        assertThatThrownBy(() -> s3StorageClient.listObjects(TEST_BUCKET_NAME))
+        assertThatThrownBy(() -> s3StorageClient.listObjects(TEST_BUCKET_NAME, TEST_KEY_PREFIX))
             .isInstanceOf(RuntimeException.class)
             .hasMessageContaining("Service error")
             .hasCauseInstanceOf(S3Exception.class);
@@ -157,7 +158,7 @@ public class S3StorageClientListObjectsTest {
         when(s3ClientMock.listObjectsV2(any(ListObjectsV2Request.class)))
             .thenThrow(SdkClientException.builder().message(SDK_ERROR_MESSAGE).build());
         
-        assertThatThrownBy(() -> s3StorageClient.listObjects(TEST_BUCKET_NAME))
+        assertThatThrownBy(() -> s3StorageClient.listObjects(TEST_BUCKET_NAME, TEST_KEY_PREFIX))
             .isInstanceOf(S3OperationException.class)
             .hasMessageContaining(SDK_ERROR_MESSAGE)
             .hasCauseInstanceOf(SdkClientException.class);
@@ -175,7 +176,7 @@ public class S3StorageClientListObjectsTest {
                 .cause(new IOException("Network error"))
                 .build());
         
-        assertThatThrownBy(() -> s3StorageClient.listObjects(TEST_BUCKET_NAME))
+        assertThatThrownBy(() -> s3StorageClient.listObjects(TEST_BUCKET_NAME, TEST_KEY_PREFIX))
             .isInstanceOf(S3OperationException.class)
             .hasMessageContaining("Connection timeout")
             .satisfies(throwable -> {
