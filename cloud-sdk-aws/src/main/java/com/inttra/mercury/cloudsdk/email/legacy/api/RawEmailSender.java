@@ -35,7 +35,14 @@ import java.util.Properties;
 
 @Slf4j
 @Singleton
+@Deprecated(since = "2.0.0", forRemoval = true)
 public class RawEmailSender {
+    
+    /**
+     * @deprecated This class is deprecated and will be removed in a future release.
+     * Use {@link EmailServiceImpl} directly instead, which now handles all email
+     * sending operations directly with AWS SES.
+     */
 
     public static String REMOVE_NESTED_EMAIL_TAG = "removeNestedEmailTag";
     private final SesV2Client sesV2Client;
