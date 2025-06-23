@@ -1,5 +1,6 @@
 package com.inttra.mercury.cloudsdk.email.legacy.api;
 
+import com.inttra.mercury.cloudsdk.email.impl.EmailServiceImpl;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.sesv2.SesV2Client;
 import software.amazon.awssdk.services.sesv2.model.SendEmailRequest;

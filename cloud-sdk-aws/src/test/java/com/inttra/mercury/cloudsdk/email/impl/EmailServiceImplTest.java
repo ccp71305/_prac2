@@ -5,8 +5,6 @@ import com.inttra.mercury.cloudsdk.email.api.MailContent;
 import com.inttra.mercury.cloudsdk.email.api.TemplateService;
 import com.inttra.mercury.cloudsdk.email.exception.SendEmailException;
 import com.inttra.mercury.cloudsdk.email.legacy.api.EmailTemplatesLoader;
-import com.inttra.mercury.cloudsdk.email.legacy.api.RawEmailSender;
-import com.inttra.mercury.cloudsdk.email.model.EmailRequest;
 import com.inttra.mercury.cloudsdk.email.model.EmailSendResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

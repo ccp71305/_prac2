@@ -55,8 +55,10 @@ public class EmailMimeUtils {
             : createMessageBody(content, vars);
         
         String replyToAddress = getReplyToAddress(vars);
-        if (!Strings.isNullOrEmpty(replyToAddress)) {
+        if (replyToAddress != null) {
             message.setReplyTo(new javax.mail.Address[] {new InternetAddress(replyToAddress)});
+        } else {
+            message.setReplyTo(null); // Explicitly set reply-to to null as JavaMail defaults to sender address
         }
         
         return message;
@@ -118,27 +120,35 @@ public class EmailMimeUtils {
         message.setFrom(new InternetAddress(content.getSource()));
         message.setSubject(content.getSubject(), "UTF-8");
         
-        // create Body parts for text/plain content and attachment
-        MimeBodyPart textPart = new MimeBodyPart();
-        if(content.getContentText() != null){
+        MimeMultipart mixed = new MimeMultipart("mixed"); // Mime Content-Type is multipart/mixed
+        
+        // Only add text part if contentText is not null
+        if (content.getContentText() != null) {
+            MimeBodyPart textPart = new MimeBodyPart();
             textPart.setContent(content.getContentText(), "text/plain; charset=UTF-8");
+            mixed.addBodyPart(textPart);
         }
         
-        // create the BodyPart for the attachment
-        MimeBodyPart attachmentPart = new MimeBodyPart();
-        if(!Strings.isNullOrEmpty(content.getContentHtml())){
-            if(vars != null){
-                String inttraReferenceNumber = (String) vars.get("InttraReference");
-                ByteArrayDataSource source = new ByteArrayDataSource(content.getContentHtml().getBytes(StandardCharsets.UTF_8), "text/html; charset=UTF-8");
-                attachmentPart.setDataHandler(new DataHandler(source));
-                attachmentPart.setFileName("INTTRA_BKG_"+inttraReferenceNumber+".html");
-                attachmentPart.setDisposition(BodyPart.ATTACHMENT);
-            }
+        // Only add attachment part if contentHtml is not empty
+        if (!Strings.isNullOrEmpty(content.getContentHtml()) && vars != null) {
+            MimeBodyPart attachmentPart = new MimeBodyPart();
+            String inttraReferenceNumber = (String) vars.get("InttraReference");
+            ByteArrayDataSource source = new ByteArrayDataSource(content.getContentHtml().getBytes(StandardCharsets.UTF_8), "text/html; charset=UTF-8");
+            attachmentPart.setDataHandler(new DataHandler(source));
+            attachmentPart.setFileName("INTTRA_BKG_" + inttraReferenceNumber + ".html");
+            attachmentPart.setDisposition(BodyPart.ATTACHMENT);
+            mixed.addBodyPart(attachmentPart);
         }
-        MimeMultipart mixed = new MimeMultipart("mixed"); // Mime Content-Type is multipart/mixed
-        mixed.addBodyPart(textPart);
-        mixed.addBodyPart(attachmentPart);
+        
+        // Add placeholder if no parts were added
+        if (mixed.getCount() == 0) {
+            MimeBodyPart placeholder = new MimeBodyPart();
+            placeholder.setContent("No content provided", "text/plain; charset=UTF-8");
+            mixed.addBodyPart(placeholder);
+        }
+        
         message.setContent(mixed);
+        message.saveChanges(); // <-- Ensure headers are finalized
         return message;
         
         /** 
@@ -220,43 +230,57 @@ public class EmailMimeUtils {
         MimeMultipart mixed = new MimeMultipart("mixed");
         message.setContent(mixed);
         
-        //from
         message.setFrom(new InternetAddress(content.getSource()));
-        
-        // subject
         message.setSubject(content.getSubject(), "UTF-8");
         
         // content wrapper
-        MimeBodyPart wrap = new MimeBodyPart();
+        MimeBodyPart wrap = new MimeBodyPart();        
         MimeMultipart messageBody = new MimeMultipart("alternative");
+        
+        // Only add text part if contentText is not null
         if (content.getContentText() != null) {
             MimeBodyPart textPart = new MimeBodyPart();
             textPart.setContent(content.getContentText(), "text/plain; charset=UTF-8");
             messageBody.addBodyPart(textPart);
-            
         }
+        
+        // Only add html part if contentHtml is not null
         if (content.getContentHtml() != null) {
             MimeBodyPart htmlPart = new MimeBodyPart();
             htmlPart.setContent(content.getContentHtml(), "text/html; charset=UTF-8");
-            if(StringUtils.isNotEmpty(content.getContentHtml())) {
-                if(vars != null){
-                    Boolean isIncludeHTMLAttachment = (Boolean) vars.getOrDefault("IsIncludeHTMLAttachment",false);
-                    if(isIncludeHTMLAttachment){
-                        String inttraReferenceNumber = (String) vars.get("InttraReference");
-                        ByteArrayDataSource source = new ByteArrayDataSource(content.getContentHtml().getBytes(StandardCharsets.UTF_8), "text/html; charset=UTF-8");
-                        htmlPart.setDataHandler(new DataHandler(source));
-                        htmlPart.setFileName("INTTRA_BKG_"+inttraReferenceNumber+".html");
-                    }
-                }
-                
-            }
             messageBody.addBodyPart(htmlPart);
+            
+            // Add HTML as attachment if requested
+            if (StringUtils.isNotEmpty(content.getContentHtml()) && vars != null) {
+                Boolean isIncludeHTMLAttachment = (Boolean) vars.getOrDefault("IsIncludeHTMLAttachment", false);
+                if (isIncludeHTMLAttachment) {
+                    String inttraReferenceNumber = (String) vars.get("InttraReference");
+                    MimeBodyPart htmlAttachment = new MimeBodyPart();
+                    ByteArrayDataSource source = new ByteArrayDataSource(
+                        content.getContentHtml().getBytes(StandardCharsets.UTF_8),
+                        "text/html; charset=UTF-8"
+                    );
+                    htmlAttachment.setDataHandler(new DataHandler(source));
+                    htmlAttachment.setFileName("INTTRA_BKG_" + inttraReferenceNumber + ".html");
+                    htmlAttachment.setDisposition(BodyPart.ATTACHMENT);
+                    messageBody.addBodyPart(htmlAttachment);
+                }
+            }
         }
         
         addAttachment(vars, messageBody);
         
+        // Add placeholder if no parts were added
+        if (messageBody.getCount() == 0) {
+            MimeBodyPart placeholder = new MimeBodyPart();
+            placeholder.setContent("No content provided", "text/plain; charset=UTF-8");
+            messageBody.addBodyPart(placeholder);
+        }
+        
         wrap.setContent(messageBody);
         mixed.addBodyPart(wrap);
+        
+        message.saveChanges(); // <-- Ensure headers are finalized
         return message;
     }
     
