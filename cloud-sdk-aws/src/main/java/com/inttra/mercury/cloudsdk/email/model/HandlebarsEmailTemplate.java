@@ -25,6 +25,33 @@ import java.util.Map;
 
 import static java.util.stream.Collectors.joining;
 
+/**
+ * Represents a Handlebars-based email template.
+ *
+ * <p>This class encapsulates the structure and functionality of an email template
+ * using the Handlebars templating engine. It provides support for compiling and rendering
+ * email templates for various parts of an email, including the source, subject, HTML content,
+ * and plain text content.</p>
+ *
+ * <p>Key features:</p>
+ * <ul>
+ *   <li>Uses Handlebars for template compilation and rendering.</li>
+ *   <li>Supports custom helpers for advanced template processing.</li>
+ *   <li>Validates required template elements during construction.</li>
+ *   <li>Provides flexibility for both HTML and plain text email content.</li>
+ * </ul>
+ *
+ * <p>Usage:</p>
+ * <pre>
+ * HandlebarsEmailTemplate emailTemplate = HandlebarsEmailTemplate.builder()
+ *     .templateName("WelcomeTemplate")
+ *     .sourceTemplateExpression("example@example.com")
+ *     .subjectTemplateExpression("Welcome to our service!")
+ *     .contentHtmlTemplateExpression("<h1>Welcome!</h1>")
+ *     .contentTextTemplateExpression("Welcome to our service!")
+ *     .build();
+ * </pre>
+ */
 @Slf4j
 @Value
 public class HandlebarsEmailTemplate {

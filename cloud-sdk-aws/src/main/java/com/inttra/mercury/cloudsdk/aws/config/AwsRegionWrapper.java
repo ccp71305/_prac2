@@ -45,4 +45,21 @@ public class AwsRegionWrapper implements RegionIdentifier {
         return regionDelegate.metadata().partition().name().equals("aws-global");
     }
     
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        AwsRegionWrapper that = (AwsRegionWrapper) o;
+        return Objects.equals(regionDelegate, that.regionDelegate);
+    }
+    
+    @Override
+    public int hashCode() {
+        return Objects.hash(regionDelegate);
+    }
+    
+    public static AwsRegionWrapper of(String regionId) {
+        return new AwsRegionWrapper(Region.of(regionId));
+    }
+    
 }

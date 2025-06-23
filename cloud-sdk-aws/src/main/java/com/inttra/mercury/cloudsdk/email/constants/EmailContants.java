@@ -1,5 +1,27 @@
 package com.inttra.mercury.cloudsdk.email.constants;
 
+/**
+ * Interface containing constants used for email-related operations.
+ *
+ * <p>This interface defines various constants for attachment types, media types,
+ * file names, and other email-related attributes. These constants are used
+ * throughout the application to ensure consistency and avoid hardcoding
+ * string values.</p>
+ *
+ * <p>Key constants include:</p>
+ * <ul>
+ *   <li>Attachment types and their corresponding media types (e.g., XLSX, PDF, ZIP).</li>
+ *   <li>File names for default attachments.</li>
+ *   <li>Attributes for email metadata such as source email and reply-to address.</li>
+ *   <li>Error messages for validation (e.g., AWS SES configuration validation).</li>
+ * </ul>
+ *
+ * <p>Usage:</p>
+ * <pre>
+ * String attachmentType = EmailContants.TYPE_PDF;
+ * String fileName = EmailContants.ATTACHMENT_PDF;
+ * </pre>
+ */
 public interface EmailContants {
 
     String HAS_ATTACHMENT = "hasAttachment";
@@ -48,4 +70,6 @@ public interface EmailContants {
     String SOURCE_EMAIL = "sourceEmail";
 
     String REPLY_TO_ADDRESS = "replyToAddress";
+    
+    String AWS_SES_CONFIG_MUST_NOT_BE_NULL = "AwsSesConfig must not be null";
 }

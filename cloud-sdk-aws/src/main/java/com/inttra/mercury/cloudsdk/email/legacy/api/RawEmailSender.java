@@ -1,6 +1,6 @@
 package com.inttra.mercury.cloudsdk.email.legacy.api;
 
-import com.inttra.mercury.cloudsdk.email.impl.EmailServiceImpl;
+import com.inttra.mercury.cloudsdk.email.impl.SesEmailServiceImpl;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.sesv2.SesV2Client;
 import software.amazon.awssdk.services.sesv2.model.SendEmailRequest;
@@ -41,8 +41,9 @@ public class RawEmailSender {
     
     /**
      * @deprecated This class is deprecated and will be removed in a future release.
-     * Use {@link EmailServiceImpl} directly instead, which now handles all email
+     * Use {@link SesEmailServiceImpl} directly instead, which now handles all email
      * sending operations directly with AWS SES.
+     * ALso the nested email business logic have been extracted to EmailMimeUtils
      */
 
     public static String REMOVE_NESTED_EMAIL_TAG = "removeNestedEmailTag";

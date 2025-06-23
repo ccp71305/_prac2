@@ -26,8 +26,16 @@ import java.util.stream.Stream;
 
 @Slf4j
 @Singleton
-public class HandlebarsTemplateEmailSender implements TemplateEmailSender {
+@Deprecated(since = "2.0.0", forRemoval = true)
 
+public class HandlebarsTemplateEmailSender implements TemplateEmailSender {
+    
+    /** deprecated
+     * this is existing implementation used in Inttra applications from email-sender library.
+     * During AWS SDK upgrade, applications will be updated to use the new SesEmailServiceImpl 
+     * This class will be removed once all applications are upgraded to AWS SDK 2.x and the new 
+     * SES Email library 
+     */
     private SimpleEmailSender simpleEmailSender;
     private RawEmailSender rawEmailSender;
     private EmailTemplatesLoader emailTemplatesLoader;

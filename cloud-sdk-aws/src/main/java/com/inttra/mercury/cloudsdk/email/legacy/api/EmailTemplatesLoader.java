@@ -11,6 +11,29 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Existing implementation used in Inttra applications from email-sender library 
+ * 
+ * A loader class for managing email templates.
+ *
+ * <p>This class is responsible for loading email templates from JSON files located in the classpath
+ * under the "templates" directory. It provides functionality to retrieve specific templates by name
+ * and caches the loaded templates for efficient access.</p>
+ *
+ * <p>Key features:</p>
+ * <ul>
+ *   <li>Loads email templates from predefined or provided file names.</li>
+ *   <li>Caches templates in a map for quick retrieval.</li>
+ *   <li>Provides methods to retrieve templates by name.</li>
+ *   <li>Logs warnings if a template file is missing or cannot be loaded.</li>
+ * </ul>
+ *
+ * <p>Usage:</p>
+ * <pre>
+ * EmailTemplatesLoader loader = new EmailTemplatesLoader(List.of("Template1.json", "Template2.json"));
+ * HandlebarsEmailTemplate template = loader.getTemplate("Template1");
+ * </pre>
+ */
 @Slf4j
 @Singleton
 public class EmailTemplatesLoader {

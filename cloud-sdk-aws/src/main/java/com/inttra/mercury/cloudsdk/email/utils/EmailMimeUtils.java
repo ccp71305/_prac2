@@ -24,6 +24,39 @@ import java.util.Properties;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
+/**
+ * Utility class for creating and managing MIME messages for email sending.
+ *
+ * <p>This class provides methods to construct MIME messages with various structures,
+ * including support for plain text, HTML content, and file attachments. It is designed
+ * to handle specific configurations and preferences for email composition, such as
+ * removing nested email tags or including HTML attachments.</p>
+ *
+ * <p>Key features:</p>
+ * <ul>
+ *   <li>Creates MIME messages with customizable structures.</li>
+ *   <li>Supports plain text and HTML content, as well as file attachments.</li>
+ *   <li>Handles configuration flags for email composition.</li>
+ *   <li>Provides utility methods for managing reply-to addresses and attachments.</li>
+ * </ul>
+ *
+ * <p>Usage:</p>
+ * <pre>
+ * Map<String, Object> vars = new HashMap<>();
+ * vars.put("REMOVE_NESTED_EMAIL_TAG", true);
+ * vars.put("IsIncludeHTMLAttachment", true);
+ * vars.put("InttraReference", "12345");
+ * vars.put("REPLY_TO_ADDRESS", "reply@example.com");
+ *
+ * EmailRequest emailRequest = new EmailRequest();
+ * emailRequest.setSource("sender@example.com");
+ * emailRequest.setSubject("Subject");
+ * emailRequest.setContentText("Plain text content");
+ * emailRequest.setContentHtml("<h1>HTML content</h1>");
+ *
+ * MimeMessage message = EmailMimeUtils.createMimeMessage(emailRequest, vars);
+ * </pre>
+ */
 @Slf4j
 public class EmailMimeUtils {
     public static final String REMOVE_NESTED_EMAIL_TAG = "removeNestedEmailTag";

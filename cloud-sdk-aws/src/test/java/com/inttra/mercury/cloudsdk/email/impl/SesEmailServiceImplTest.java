@@ -23,10 +23,7 @@ import com.github.jknack.handlebars.Template;
 import com.inttra.mercury.cloudsdk.email.model.HandlebarsEmailTemplate;
 import java.io.IOException;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
-
-import com.google.inject.AbstractModule;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,9 +33,11 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-class EmailServiceImplTest {
+class SesEmailServiceImplTest {
     
     @Mock
     private SesV2Client sesClient;
@@ -47,7 +46,7 @@ class EmailServiceImplTest {
     @Mock
     private EmailTemplatesLoader emailTemplatesLoader;
     
-    private EmailServiceImpl emailService;
+    private SesEmailServiceImpl emailService;
     
     private static final String FROM = "sender@example.com";
     private static final List<String> TO = List.of("recipient@example.com");
@@ -57,7 +56,7 @@ class EmailServiceImplTest {
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        emailService = new EmailServiceImpl(sesClient, templateService, emailTemplatesLoader);
+        emailService = new SesEmailServiceImpl(sesClient, templateService, emailTemplatesLoader);
         
         // Create a test Guice module
         AbstractModule testModule = new AbstractModule() {

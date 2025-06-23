@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@Deprecated(since = "2.0.0", forRemoval = true)
 public class EmailMessage {
 
     protected String[] toEmail;

@@ -22,7 +22,7 @@ import java.util.Collections;
 
 @Slf4j
 @Singleton
-@Deprecated
+@Deprecated(since = "2.0.0", forRemoval = true)
 public class SimpleEmailSender {
 
     private final SesV2Client sesV2Client;
