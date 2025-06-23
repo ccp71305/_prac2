@@ -7,8 +7,6 @@ import lombok.Data;
 import java.util.ArrayList;
 import java.util.List;
 
-@Data
-@Builder
 /**
  * Implementation of the {@link MailContent} interface.
  *
@@ -39,6 +37,8 @@ import java.util.List;
  *     .build();
  * </pre>
  */
+@Data
+@Builder
 public class MailContentImpl implements MailContent {
     private String subject;
     private String htmlBody;
