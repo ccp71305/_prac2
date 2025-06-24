@@ -21,8 +21,13 @@ import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.exception.SdkServiceException;
 import software.amazon.awssdk.services.sesv2.SesV2Client;
-import software.amazon.awssdk.services.sesv2.model.*;
 import software.amazon.awssdk.core.SdkBytes;
+import software.amazon.awssdk.services.sesv2.model.Destination;
+import software.amazon.awssdk.services.sesv2.model.EmailContent;
+import software.amazon.awssdk.services.sesv2.model.Message;
+import software.amazon.awssdk.services.sesv2.model.RawMessage;
+import software.amazon.awssdk.services.sesv2.model.SendEmailRequest;
+import software.amazon.awssdk.services.sesv2.model.SendEmailResponse;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -120,8 +125,7 @@ public class SesEmailServiceImpl implements EmailService {
                 .build();
             
             SendEmailResponse response = sesClient.sendEmail(request);
-            log.debug("Email sent successfully to {} with messageId: {}",
-                String.join(", ", to), response.messageId());
+            logDebugMessage(to, response);
         } catch (SdkClientException e) {
             log.error("AWS SDK error while sending email to {}: {}", String.join(", ", to), e.getMessage());
             throw new SendEmailException("AWS SDK error occurred", e);
@@ -199,13 +203,18 @@ public class SesEmailServiceImpl implements EmailService {
     
     
     /**
-     * Existing Inttra application clients uses this method to send template emails.
+     * NB: For context: Existing Inttra application clients will use this method to send template emails.
+     * This method is refactored from 'HandlebarsTempleateEmailSender', and the latter will be deprecated and 
+     * removed once all Inttra applications migrate to AWS SDK 2.x and use the new SES library. 
+     * <p> 
+     *     
      * Sends template-based emails to multiple recipients using AWS SES.
-     * This method processes email templates, validates recipient addresses, and sends emails in batches.
-     * It handles template rendering, MIME message creation, and raw email sending through AWS SES.
+     * The method processes the template with the provided variables, validates the input email addresses,
+     * MIME message creation, and sends the template email in batches. 
+     * It collects the results of the send operation in a collector.
      *
-     * @param templateName The name of the email template to use for the message content.
-     * @param toEmails     A list of recipient email addresses. Addresses can be individual or comma-separated strings.
+     * @param templateName The name of the email template to be used for the email content.
+     * @param toEmails A list of recipient email addresses.
      * @param vars         A map of template variables to be substituted in the email template.
      *                     Common variables include:
      *                     <ul>
@@ -216,18 +225,8 @@ public class SesEmailServiceImpl implements EmailService {
      *                       <li>{@code InttraReference} - Reference number used for HTML attachment naming.</li>
      *                     </ul>
      * @return An {@link EmailResultCollector} object containing the results of all email send operations,
-     *         including successful sends and failures. The collector provides methods to retrieve
+     *         including successful sending and failures. The collector provides methods to retrieve
      *         information about failed email addresses.
-     *
-     * @implNote This method requires the following imports to resolve compilation issues:
-     *           <ul>
-     *             <li>{@code java.io.ByteArrayOutputStream}</li>
-     *             <li>{@code javax.mail.internet.MimeMessage}</li>
-     *             <li>{@code java.nio.ByteBuffer}</li>
-     *             <li>{@code software.amazon.awssdk.core.SdkBytes}</li>
-     *             <li>{@code com.google.common.base.Strings}</li>
-     *             <li>{@code com.inttra.mercury.cloudsdk.email.util.EmailMimeUtils}</li>
-     *           </ul>
      */
     @Override
     public EmailResultCollector<EmailSendResult> sendTemplateEmail(String templateName, List<String> toEmails, Map<String, Object> vars) {
@@ -235,93 +234,183 @@ public class SesEmailServiceImpl implements EmailService {
         EmailResultCollector<EmailSendResult> sendResults = new EmailResultCollectorImpl();
         
         try {
-            // Input validation
-            if (toEmails == null) {
-                throw new IllegalArgumentException("Recipient email list cannot be null");
-            }
-            if (toEmails.isEmpty()) {
-                throw new IllegalArgumentException("Recipient email list cannot be empty");
-            }
+            validateInputs(toEmails);
+            List<String> processedEmails = processEmailAddresses(toEmails);
+            TemplateContent templateContent = processTemplate(templateName, vars);
+            sendEmailBatches(processedEmails, templateContent, vars, sendResults);
             
-            // existing implementation uses EmailTemplatesLocader to load templates
-            HandlebarsEmailTemplate handlebarsEmailTemplate = emailTemplatesLoader.getTemplate(templateName);
-            
-            // process emails
-            if (!toEmails.isEmpty()) {
-                Optional<String> commaSepEmails = toEmails.stream().filter(str -> str.contains(",")).findAny();
-                if (commaSepEmails.isPresent()) {
-                    toEmails = filterInvalidAddress(splitEmailsIfJoined(toEmails));
-                } else {
-                    toEmails = filterInvalidAddress(toEmails);
-                }
-            }
-            
-            // evaluate templates
-            String source = evaluateTemplate(handlebarsEmailTemplate.getSource(), vars).orElse(null);
-            String subject = evaluateTemplate(handlebarsEmailTemplate.getSubject(), vars).orElse(null);
-            String contentHtml = evaluateTemplate(handlebarsEmailTemplate.getContentHtml(), vars).orElse(null);
-            String contentText = evaluateTemplate(handlebarsEmailTemplate.getContentText(), vars).orElse(null);
-            String replyToAddress = vars != null ? (String) vars.getOrDefault(EmailContants.REPLY_TO_ADDRESS, null) : null;
-            
-            // process batches of emails
-            List<List<String>> partitionList = splitEmailEqually(toEmails);
-            
-            for (List<String> emails : partitionList) {
-                try {
-                    // Create email request
-                    EmailRequest emailRequest = EmailRequest.builder()
-                        .source(source)
-                        .toEmail(emails)
-                        .subject(subject)
-                        .contentHtml(contentHtml)
-                        .contentText(contentText)
-                        .replyToAddress(replyToAddress)
-                        .build();
-                    
-                    // Use direct SES client call
-                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                    
-                    // Call EmailMimeUtils to create the MimeMessage based on the request and message configuration 
-                    MimeMessage mimeMessage = EmailMimeUtils.createMimeMessage(emailRequest, vars);
-                    mimeMessage.writeTo(outputStream);
-                    
-                    RawMessage rawMessage = RawMessage.builder()
-                        .data(SdkBytes.fromByteBuffer(ByteBuffer.wrap(outputStream.toByteArray())))
-                        .build();
-                    
-                    SendEmailRequest request = SendEmailRequest.builder()
-                        .content(EmailContent.builder().raw(rawMessage).build())
-                        .fromEmailAddress(emailRequest.getSource())
-                        .destination(d -> d.toAddresses(emailRequest.getToEmail()))
-                        .build();
-                    
-                    SendEmailResponse response = sesClient.sendEmail(request);
-                    
-                    sendResults.process(EmailSendResult.builder()
-                        .messageId(response.messageId())
-                        .emailAddress(Strings.nullToEmpty(String.join(",", emailRequest.getToEmail())))
-                        .emailRequest(emailRequest)
-                        .build());
-                } catch (Exception e) {
-                    SendEmailException wrappedException = new SendEmailException("Failed to send template email", e);
-                    log.error("Failed to send template email to {}", String.join(", ", emails), e);
-                    sendResults.process(EmailSendResult.builder()
-                        .emailAddress(Strings.nullToEmpty(String.join(",", emails)))
-                        .exception(wrappedException)
-                        .build());
-                }
-            }
         } catch (Exception e) {
-            SendEmailException wrappedException = new SendEmailException("Failed to send template email", e);
-            log.error("Error occurred while processing template email: {}", templateName, e);
-            sendResults.process(EmailSendResult.builder()
-                .emailAddress("N/A")
-                .exception(wrappedException)
-                .build());
+            handleGlobalError(templateName, sendResults, e);
         }
         return sendResults;
     }
     
+    /**
+     * Validates the provided list of recipient email addresses.
+     * Checks if the list is null or empty and throws an exception if invalid.
+     *
+     * @param toEmails the list of recipient email addresses to validate
+     * @throws IllegalArgumentException if the provided list is null or empty
+     */
+    private void validateInputs(List<String> toEmails) {
+        if (toEmails == null || toEmails.isEmpty()) {
+            throw new IllegalArgumentException("Recipient email list cannot be null or empty");
+        }
+    }
+    
+    /**
+     * Processes a list of email addresses by splitting any joined addresses, filtering out invalid ones.
+     *
+     * @param toEmails the list of email addresses to process. May contain joined addresses separated by commas.
+     * @return a list of valid email addresses after processing. Returns an empty list if no valid addresses are found.
+     */
+    private List<String> processEmailAddresses(List<String> toEmails) {
+        if (toEmails.stream().anyMatch(str -> str.contains(","))) {
+            return filterInvalidAddress(splitEmailsIfJoined(toEmails));
+        }
+        return filterInvalidAddress(toEmails);
+    }
+    
+    @lombok.Getter
+    @lombok.Builder
+    private static class TemplateContent {
+        private final String source;
+        private final String subject;
+        private final String contentHtml;
+        private final String contentText;
+        private final String replyToAddress;
+    }
+    
+    /**
+     * Processes a given email template using the specified template name and variables  
+     * and returns the rendered template content.
+     *
+     * @param templateName the name of the template to be processed
+     * @param vars a map containing variables to populate the template
+     * @return a {@code TemplateContent} object containing the rendered template's components,
+     *         such as source, subject, content in HTML and text format, and the reply-to address.
+     */
+    private TemplateContent processTemplate(String templateName, Map<String, Object> vars) {
+        
+        HandlebarsEmailTemplate template = emailTemplatesLoader.getTemplate(templateName);
+        
+        return TemplateContent.builder()
+            .source(evaluateTemplate(template.getSource(), vars).orElse(null))
+            .subject(evaluateTemplate(template.getSubject(), vars).orElse(null))
+            .contentHtml(evaluateTemplate(template.getContentHtml(), vars).orElse(null))
+            .contentText(evaluateTemplate(template.getContentText(), vars).orElse(null))
+            .replyToAddress(extractReplyToAddress(vars))
+            .build();
+    }
+    
+    /**
+     * Extracts the reply-to email address from the given variables map.
+     *
+     * @param vars a map containing variables where the reply-to address might be stored
+     * @return the reply-to email address if present in the map, or null if not found or if the map is null
+     */
+    private String extractReplyToAddress(Map<String, Object> vars) {
+        return vars != null ? (String) vars.getOrDefault(EmailContants.REPLY_TO_ADDRESS, null) : null;
+    }
+    
+    /**
+     * Sends emails in batches to ensure better handling and processing. Each batch is sent
+     * individually, and any errors or successes are collected and processed.
+     *
+     * @param emails           the list of email addresses to which the emails are to be sent
+     * @param templateContent  the content of the email template to be used for sending emails
+     * @param vars             the variables to be passed and substituted within the email template
+     * @param sendResults      the collector to track the results of the email send operations
+     */
+    private void sendEmailBatches(List<String> emails, TemplateContent templateContent,
+                                  Map<String, Object> vars, EmailResultCollector<EmailSendResult> sendResults) {
+        
+        List<List<String>> batches = splitEmailEqually(emails);
+        
+        for (List<String> batch : batches) {
+            try {
+                SendEmailResponse response = sendSingleBatch(batch, templateContent, vars);
+                processSuccessResult(batch, response, templateContent, sendResults);
+                logDebugMessage(batch, response);
+                
+            } catch (Exception e) {
+                processErrorResult(batch, e, sendResults);
+            }
+        }
+    }
+    
+    private SendEmailResponse sendSingleBatch(List<String> emails, TemplateContent templateContent,
+                                              Map<String, Object> vars) throws Exception {
+        EmailRequest emailRequest = createEmailRequest(emails, templateContent);
+        RawMessage rawMessage = createRawMessage(emailRequest, vars);
+        SendEmailRequest request = createSendEmailRequest(emailRequest, rawMessage);
+        return sesClient.sendEmail(request);
+    }
+    
+    private EmailRequest createEmailRequest(List<String> emails, TemplateContent templateContent) {
+        return EmailRequest.builder()
+            .source(templateContent.getSource())
+            .toEmail(emails)
+            .subject(templateContent.getSubject())
+            .contentHtml(templateContent.getContentHtml())
+            .contentText(templateContent.getContentText())
+            .replyToAddress(templateContent.getReplyToAddress())
+            .build();
+    }
+    
+    private RawMessage createRawMessage(EmailRequest emailRequest, Map<String, Object> vars) throws Exception {
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        MimeMessage mimeMessage = EmailMimeUtils.createMimeMessage(emailRequest, vars);
+        mimeMessage.writeTo(outputStream);
+        
+        return RawMessage.builder()
+            .data(SdkBytes.fromByteBuffer(ByteBuffer.wrap(outputStream.toByteArray())))
+            .build();
+    }
+    
+    private SendEmailRequest createSendEmailRequest(EmailRequest emailRequest, RawMessage rawMessage) {
+        return SendEmailRequest.builder()
+            .content(EmailContent.builder().raw(rawMessage).build())
+            .fromEmailAddress(emailRequest.getSource())
+            .destination(d -> d.toAddresses(emailRequest.getToEmail()))
+            .build();
+    }
+    
+    private void processSuccessResult(List<String> emails, SendEmailResponse response,
+                                      TemplateContent templateContent, EmailResultCollector<EmailSendResult> sendResults) {
+        EmailRequest emailRequest = createEmailRequest(emails, templateContent);
+        sendResults.process(EmailSendResult.builder()
+            .messageId(response.messageId())
+            .emailAddress(Strings.nullToEmpty(String.join(",", emails)))
+            .emailRequest(emailRequest)
+            .build());
+    }
+    
+    private static void logDebugMessage(List<String> batch, SendEmailResponse response) {
+        
+        log.debug("Email sent successfully to {} with messageId: {}", String.join(", ", batch), 
+            response.messageId());
+    }
+    
+    private void processErrorResult(List<String> emails, Exception e,
+                                    EmailResultCollector<EmailSendResult> sendResults) {
+        SendEmailException wrappedException = new SendEmailException("Failed to send template email", e);
+        log.error("Failed to send template email to {}", String.join(", ", emails), e);
+        sendResults.process(EmailSendResult.builder()
+            .emailAddress(Strings.nullToEmpty(String.join(",", emails)))
+            .exception(wrappedException)
+            .build());
+    }
+    
+    private void handleGlobalError(String templateName, EmailResultCollector<EmailSendResult> sendResults,
+                                   Exception e) {
+        SendEmailException wrappedException = new SendEmailException("Failed to send template email", e);
+        log.error("Error occurred while processing template email: {}", templateName, e);
+        sendResults.process(EmailSendResult.builder()
+            .emailAddress("N/A")
+            .exception(wrappedException)
+            .build());
+    }    
     
     /**
      * Builds and returns a {@link Destination} object containing the specified 

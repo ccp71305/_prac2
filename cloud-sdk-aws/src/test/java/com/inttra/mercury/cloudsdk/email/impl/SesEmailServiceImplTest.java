@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.fail;
 import com.github.jknack.handlebars.Template;
 import com.inttra.mercury.cloudsdk.email.model.HandlebarsEmailTemplate;
 import java.io.IOException;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 
 import java.util.ArrayList;

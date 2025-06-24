@@ -2,7 +2,6 @@ package com.inttra.mercury.cloudsdk.email.api;
 
 import com.inttra.mercury.cloudsdk.email.legacy.api.EmailResultCollector;
 import com.inttra.mercury.cloudsdk.email.model.EmailSendResult;
-import com.inttra.mercury.cloudsdk.email.model.RawEmailContent;
 
 import java.util.List;
 import java.util.Map;
