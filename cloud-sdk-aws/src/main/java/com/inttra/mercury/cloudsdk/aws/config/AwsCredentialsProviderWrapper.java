@@ -68,5 +68,21 @@ public class AwsCredentialsProviderWrapper implements CredentialsProvider {
         return credentialProviderDelegate.resolveCredentials() instanceof AwsSessionCredentials;
     }
     
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        AwsCredentialsProviderWrapper that = (AwsCredentialsProviderWrapper) o;
+        return Objects.equals(credentialProviderDelegate, that.credentialProviderDelegate);
+    }
+    
+    @Override
+    public int hashCode() {
+        return Objects.hash(credentialProviderDelegate);
+    }
+    
+    public static AwsCredentialsProviderWrapper of(AwsCredentialsProvider delegate) {
+        return new AwsCredentialsProviderWrapper(delegate);
+    }
 }
 
