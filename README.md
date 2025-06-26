@@ -10,7 +10,7 @@ Currently includes:
 
 
 #### OWASP Issuess - ION-12343 (v1.R.01.016)
-1. upgarded the dropwizard version from 4.0.10 to 4.0.13
+1. ION-12343 Reverted dropwizard version from 4.0.13 to 4.0.10 as there were some issues with the logging in the latest version.
 
 #### RUM Config API excluded from Authentication 
 1. ION-12166 RUM Config API excluded from Authentication. - version(v1.R.01.015)
