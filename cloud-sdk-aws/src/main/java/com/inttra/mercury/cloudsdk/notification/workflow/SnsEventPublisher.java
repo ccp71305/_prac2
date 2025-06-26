@@ -7,7 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.List;
 
 @Slf4j
-public class SnsEventPublisher implements EventPublisher {
+public class SnsEventPublisher {
     
     private final String topicArn;
     private final NotificationService messageSender;
@@ -17,8 +17,10 @@ public class SnsEventPublisher implements EventPublisher {
         this.messageSender = service;
     }
     
-    @Override
     public void publishEvent(List<Event> events) {
+        if (events == null) {
+            throw new IllegalArgumentException("Events list must not be null");
+        }
         try {
             messageSender.publish(topicArn, JsonSupport.toJsonString(events));
         } catch (Exception ex) {
