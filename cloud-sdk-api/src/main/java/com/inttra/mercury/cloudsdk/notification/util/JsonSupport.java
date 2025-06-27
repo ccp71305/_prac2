@@ -14,6 +14,22 @@ import java.io.UncheckedIOException;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Utility class for JSON serialization and deserialization using Jackson.
+ * <p>
+ * Provides pre-configured {@link ObjectMapper} instances for general use and S3 archive-specific use.
+ * Supports serialization, deserialization, deep copy, and pretty-printing of JSON.
+ * </p>
+ * <ul>
+ *   <li>Handles Java 8 date/time types and optional types via registered modules.</li>
+ *   <li>Customizes date/time deserialization to respect POJO {@code @JsonFormat} annotations.</li>
+ *   <li>Provides methods to serialize/deserialize objects and arrays, with error handling.</li>
+ *   <li>Supports deep copy of objects via JSON round-trip.</li>
+ * </ul>
+ * <p>
+ * All methods are static and thread-safe.
+ * </p>
+ */
 public final class JsonSupport {
     
     public static final ObjectMapper OBJECT_MAPPER;

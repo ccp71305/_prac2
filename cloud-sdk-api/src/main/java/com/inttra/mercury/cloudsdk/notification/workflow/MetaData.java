@@ -17,6 +17,33 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Represents metadata information for workflow processing.
+ * This class is immutable and implements the WorkflowAware interface.
+ * It contains information about workflow processing such as message IDs, workflow IDs,
+ * file information, and processing status.
+ *
+ * The class uses the Builder pattern for object creation and supports JSON serialization/deserialization.
+ * All fields are made final to ensure immutability.
+ *
+ * Constants for exit status:
+ * - EXIT_STATUS_SUCCESS: Indicates successful completion
+ * - EXIT_STATUS_FAILURE: Indicates processing failure
+ * - EXIT_STATUS_SCHEDULED_FOR_RETRY: Indicates the process is scheduled for retry
+ *
+ * @see WorkflowAware
+ * @see JsonDeserialize
+ * @see JsonInclude
+ * @see JsonIgnoreProperties
+ *
+ * Example usage:
+ * <pre>
+ * MetaData metadata = new MetaData.Builder(workflowId, parentWorkflowId, rootWorkflowId, 
+ *                                         bucket, fileName, component, timestamp)
+ *                         .setExitStatus(MetaData.EXIT_STATUS_SUCCESS)
+ *                         .build();
+ * </pre>
+ */
 @JsonDeserialize(builder = MetaData.Builder.class)
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 @JsonIgnoreProperties(ignoreUnknown = true)

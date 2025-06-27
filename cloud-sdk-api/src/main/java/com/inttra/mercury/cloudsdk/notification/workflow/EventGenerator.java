@@ -4,12 +4,19 @@ import com.google.common.collect.ImmutableMap;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.inttra.mercury.cloudsdk.notification.util.RandomGenerator;
-import com.inttra.mercury.cloudsdk.notification.workflow.MetaData;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Map;
 
+/**
+ * A singleton class responsible for generating workflow-related events.
+ * This class provides functionality to create standardized event objects for workflow operations.
+ *
+ * The EventGenerator requires a Clock and RandomGenerator for timestamp and event ID generation.
+ * It supports creation of various event types including close run events with configurable parameters.
+ * The generated events include metadata, component information, run identifiers, and status indicators.
+ */
 @Singleton
 public class EventGenerator {
     

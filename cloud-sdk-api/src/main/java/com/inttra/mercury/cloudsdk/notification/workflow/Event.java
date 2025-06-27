@@ -6,8 +6,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder;
-
-import com.inttra.mercury.cloudsdk.notification.model.Annotations;
+import com.inttra.mercury.cloudsdk.notification.annotation.Annotations;
 import com.inttra.mercury.cloudsdk.notification.util.DateConstants;
 import com.inttra.mercury.cloudsdk.notification.util.JsonSupport;
 import lombok.Data;
@@ -17,6 +16,27 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Represents an event in a workflow system with various attributes and metadata.
+ * This class is immutable and uses the Builder pattern for object creation.
+ * It includes information about workflow hierarchy, timestamps, and custom content.
+ *
+ * The class supports JSON serialization/deserialization and includes utility methods
+ * for handling timestamp formatting.
+ *
+ * Key features:
+ * - Workflow tracking (workflow ID, parent workflow ID, root workflow ID)
+ * - Temporal information (timestamp, start timestamp, end timestamp)
+ * - Event categorization (type, subtype, category, component)
+ * - Custom content storage (messages, eventContent, tokens)
+ * - JSON support (serialization/deserialization)
+ *
+ * @see WorkflowAware
+ * @see JsonDeserialize
+ * @see JsonInclude
+ * @see JsonIgnoreProperties
+ *
+ */
 @Data
 @JsonDeserialize(builder = Event.Builder.class)
 @JsonInclude(JsonInclude.Include.NON_EMPTY)

@@ -6,6 +6,33 @@ import lombok.Getter;
 import java.net.URI;
 import java.time.Duration;
 
+/**
+ * Configuration class for AWS notification client settings, extending base AWS configuration.
+ * This class uses the Builder pattern to create immutable configuration instances.
+ *
+ * <p>The configuration includes settings for:
+ * <ul>
+ *   <li>Client execution timeout (defaults to 10 seconds)</li>
+ *   <li>Maximum connections</li>
+ *   <li>Endpoint override</li>
+ *   <li>Request timeout</li>
+ *   <li>API call timeout</li>
+ *   <li>API call attempt timeout</li>
+ *   <li>SNS Topic ARN</li>
+ * </ul>
+ *
+ * <p>Example usage:
+ * <pre>
+ * NotificationClientConfig config = NotificationClientConfig.builder()
+ *     .clientExecutionTimeout(Duration.ofSeconds(15))
+ *     .maxConnections(50)
+ *     .build();
+ * </pre>
+ *
+ * @see BaseAwsConfig
+ * @see Duration
+ * @see URI
+ */
 @Getter
 public class NotificationClientConfig extends BaseAwsConfig {
     private static final Duration DEFAULT_CLIENT_EXECUTION_TIMEOUT = Duration.ofSeconds(10);

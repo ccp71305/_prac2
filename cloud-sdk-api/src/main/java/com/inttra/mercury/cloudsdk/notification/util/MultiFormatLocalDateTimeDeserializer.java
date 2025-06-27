@@ -11,6 +11,16 @@ import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
 
+/**
+ * Custom JSON deserializer for LocalDateTime that supports multiple date-time formats.
+ * This deserializer attempts to parse date-time strings using different predefined formatters.
+ * Currently supports:
+ * - ISO Local Date Time format (yyyy-MM-dd'T'HH:mm:ss)
+ * - Default Date Format defined in DateConstants
+ * 
+ * If none of the formats match, an IOException is thrown.
+ *
+ */
 public class MultiFormatLocalDateTimeDeserializer extends JsonDeserializer<LocalDateTime> {
     
     private static final List<DateTimeFormatter> FORMATTERS = Arrays.asList(
