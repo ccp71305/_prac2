@@ -11,7 +11,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.regions.Region;
@@ -191,17 +190,17 @@ class NotificationClientFactoryTest {
         @Test
         void shouldConfigureCustomHttpClientWithTimeouts() {
             NotificationClientConfig config = createBaseConfig()
-                    .httpClient(AwsHttpClientWrapper.ofSync(
-                            ApacheHttpClient.builder()
-                                    .connectionTimeout(Duration.ofSeconds(10))
-                                    .socketTimeout(Duration.ofSeconds(20))
-                                    .connectionAcquisitionTimeout(Duration.ofSeconds(15))
-                                    .build()))
-                    .build();
-
+                .httpClient(AwsHttpClientWrapper.ofSync(
+                    ApacheHttpClient.builder()
+                        .connectionTimeout(Duration.ofSeconds(10))
+                        .socketTimeout(Duration.ofSeconds(20))
+                        .connectionAcquisitionTimeout(Duration.ofSeconds(15))
+                        .build()))
+                .build();
+            
             NotificationService service = NotificationClientFactory.createConfiguredClient(config);
             assertThat(service).isNotNull();
-        
+        }
 
         @Test
         void shouldUseDefaultHttpClientWhenNotProvided() {
