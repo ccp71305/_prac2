@@ -129,6 +129,7 @@ public class InttraServer<T extends ApplicationConfiguration> extends Applicatio
     protected void setupConfigurationFactoryFactory(Bootstrap<T> bootstrap) {
         bootstrap.setConfigurationFactoryFactory(new CustomConfigurationFactoryFactory<>(
                 configurationClass));
+        //bootstrap.getObjectMapper().registerSubtypes(ExternalHttpAppenderFactory.class);
     }
 
     @Override
