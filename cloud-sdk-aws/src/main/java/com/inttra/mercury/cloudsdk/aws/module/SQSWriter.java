@@ -1,4 +1,4 @@
-package com.inttra.mercury.messaging.sqs;
+package com.inttra.mercury.cloudsdk.aws.module;
 
 import com.amazonaws.services.sqs.model.SendMessageRequest;
 

@@ -1,16 +1,12 @@
-package com.inttra.mercury.messaging.config;
+package com.inttra.mercury.cloudsdk.aws.module;
 
 import com.amazonaws.services.sqs.AmazonSQS;
 import com.amazonaws.services.sqs.AmazonSQSClientBuilder;
 import com.google.inject.AbstractModule;
 import com.google.inject.name.Names;
-import com.inttra.mercury.messaging.sqs.SQSReader;
-import com.inttra.mercury.messaging.sqs.SQSWriter;
 import io.dropwizard.core.setup.Environment;
 import jakarta.validation.constraints.NotNull;
 
-import static com.inttra.mercury.util.AWSConstants.STANDARD_SQS_READER_CONFIGURATION;
-import static com.inttra.mercury.util.AWSConstants.STANDARD_SQS_WRITER_CONFIGURATION;
 
 public class SQSModule extends AbstractModule {
 
@@ -20,8 +16,8 @@ public class SQSModule extends AbstractModule {
 
     public SQSModule(Environment environment) {
         this.environment = environment;
-        this.amazonSQSReader = AmazonSQSClientBuilder.standard().withClientConfiguration(STANDARD_SQS_READER_CONFIGURATION).build();
-        this.amazonSQSWriter = AmazonSQSClientBuilder.standard().withClientConfiguration(STANDARD_SQS_WRITER_CONFIGURATION).build();
+        this.amazonSQSReader = AmazonSQSClientBuilder.standard().withClientConfiguration(AWSConstants.STANDARD_SQS_READER_CONFIGURATION).build();
+        this.amazonSQSWriter = AmazonSQSClientBuilder.standard().withClientConfiguration(AWSConstants.STANDARD_SQS_WRITER_CONFIGURATION).build();
     }
 
     public SQSModule(Environment environment, @NotNull AmazonSQS amazonSQSReader, @NotNull AmazonSQS amazonSQSWriter) {

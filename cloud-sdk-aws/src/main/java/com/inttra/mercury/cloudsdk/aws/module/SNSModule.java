@@ -1,15 +1,10 @@
-package com.inttra.mercury.messaging.config;
+package com.inttra.mercury.cloudsdk.aws.module;
 
-import com.amazonaws.ClientConfiguration;
-import com.amazonaws.retry.PredefinedBackoffStrategies;
-import com.amazonaws.retry.RetryPolicy;
 import com.amazonaws.services.sns.AmazonSNS;
 import com.amazonaws.services.sns.AmazonSNSClientBuilder;
 import com.google.inject.AbstractModule;
 import io.dropwizard.core.setup.Environment;
 import jakarta.validation.constraints.NotNull;
-
-import static com.inttra.mercury.util.AWSConstants.STANDARD_SNS_PUBLISH_CONFIGURATION;
 
 public class SNSModule extends AbstractModule {
 
@@ -21,7 +16,7 @@ public class SNSModule extends AbstractModule {
         // Standard Client builder
         this.amazonSNS = AmazonSNSClientBuilder
                 .standard()
-                .withClientConfiguration(STANDARD_SNS_PUBLISH_CONFIGURATION)
+                .withClientConfiguration(AWSConstants.STANDARD_SNS_PUBLISH_CONFIGURATION)
                 .build();
     }
 
