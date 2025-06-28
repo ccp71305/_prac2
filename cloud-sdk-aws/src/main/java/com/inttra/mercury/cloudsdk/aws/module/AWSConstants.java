@@ -1,9 +1,8 @@
-package com.inttra.mercury.util;
+package com.inttra.mercury.cloudsdk.aws.module;
 
 import com.amazonaws.ClientConfiguration;
 import com.amazonaws.retry.PredefinedBackoffStrategies;
 import com.amazonaws.retry.RetryPolicy;
-import com.inttra.mercury.messaging.config.AwsRetryCondition;
 
 public class AWSConstants {
 

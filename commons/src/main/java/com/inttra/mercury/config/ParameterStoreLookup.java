@@ -1,64 +1,75 @@
 package com.inttra.mercury.config;
 
-import com.amazonaws.services.simplesystemsmanagement.AWSSimpleSystemsManagement;
-import com.amazonaws.services.simplesystemsmanagement.AWSSimpleSystemsManagementClientBuilder;
-import com.amazonaws.services.simplesystemsmanagement.model.GetParametersRequest;
-import com.amazonaws.services.simplesystemsmanagement.model.GetParametersResult;
-import com.amazonaws.services.simplesystemsmanagement.model.Parameter;
+import com.inttra.mercury.cloudsdk.aws.config.AwsCredentialsProviderWrapper;
+import com.inttra.mercury.cloudsdk.aws.config.AwsRegionWrapper;
+import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameterStore;
+import com.inttra.mercury.cloudsdk.paramstore.config.AwsParameterStoreConfig;
+import com.inttra.mercury.cloudsdk.paramstore.factory.ParameterStoreClientFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.text.StrLookup;
+import org.apache.commons.text.lookup.StringLookup;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
 
-import java.util.List;
+import java.util.Objects;
 
 /**
- * SSM - Simple System Manager, allows to keep encrypted sensitive data in Parameter Store (ec2 -> Parameter Store)
- * For retrieving sensitive data AWS role should have an access to IAM -> Encrypted Key.
- * <p>
- * If parameter starts with PARAMETER_PREFIX then it is managed by AWS Parameter Store,
- * value will be fetched and returned.
- * <p>
- * If parameter is not prefixed, it is considered as plain-text.
+ * Lookup implementation for retrieving values from AWS Parameter Store.
+ * * @see CloudParameterStore
+ * @see ParameterStoreClientFactory
+ * @since 2.0.0
  */
 @Slf4j
-public class ParameterStoreLookup extends StrLookup<String> {
-    private final AWSSimpleSystemsManagement ssmClient;
-
-    public ParameterStoreLookup() {
-        this.ssmClient = AWSSimpleSystemsManagementClientBuilder.defaultClient();
-    }
-
-    public ParameterStoreLookup(AWSSimpleSystemsManagement ssmClient) {
-        this.ssmClient = ssmClient;
-    }
-
+public class ParameterStoreLookup implements StringLookup {
+    
+    private static final AwsCredentialsProviderWrapper DEFAULT_CREDENTIALS = AwsCredentialsProviderWrapper.of(DefaultCredentialsProvider.create());
+        
+    private static final AwsRegionWrapper DEFAULT_REGION = new AwsRegionWrapper(Region.US_EAST_1);
+    
+    private final CloudParameterStore parameterStore;
+    
     /**
-     * @param parameterName - If parameter starts with PARAMETER_PREFIX then parameter value passed to back.
-     *                      Otherwise returned parameterName
+     * Creates a lookup with default parameter store configuration.
      */
+    public ParameterStoreLookup() {
+        this.parameterStore = ParameterStoreClientFactory
+        .createParameterStore(
+            AwsParameterStoreConfig.builder()
+            .region(DEFAULT_REGION)
+            .credentialsProvider(DEFAULT_CREDENTIALS)
+                .build());
+    }
+    
+    /**
+     * Creates a lookup with a specific parameter store implementation.
+     *
+     * @param parameterStore the parameter store to use for lookups
+     * @throws IllegalArgumentException if parameterStore is null
+     */
+    public ParameterStoreLookup(CloudParameterStore parameterStore) {
+        if (parameterStore == null) {
+            throw new IllegalArgumentException("Parameter store must not be null");
+        }
+        this.parameterStore = parameterStore;
+    }
+    
+    /**
+     * Looks up a parameter value from the parameter store.
+     *
+     * @param parameterName name of the parameter to look up
+     * @return the parameter value if found
+     * @throws IllegalArgumentException if parameterName is blank
+     * @throws RuntimeException if parameter lookup fails
+     */
+    @Override
     public String lookup(String parameterName) {
         if (StringUtils.isBlank(parameterName)) {
-            throw new RuntimeException("AWS Parameter Store managed variable cannot be blank");
+            throw new IllegalArgumentException("Parameter name cannot be blank");
         }
-        List<Parameter> parameters = fetchParameters(parameterName);
-        return parameters.stream()
-                .findFirst().map(Parameter::getValue)
-                .orElseThrow(() -> new RuntimeException("AWS Parameter Store didn't return any value"));
-    }
-
-    private List<Parameter> fetchParameters(String parameterKey) {
-        GetParametersRequest parametersRequest = new GetParametersRequest()
-                .withNames(parameterKey)
-                .withWithDecryption(true);
-        GetParametersResult parametersResult = ssmClient.getParameters(parametersRequest);
-        validateResult(parametersResult);
-        return parametersResult.getParameters();
-    }
-
-    private void validateResult(GetParametersResult parametersResult) {
-        List<String> invalidParameters = parametersResult.getInvalidParameters();
-        if (invalidParameters != null && !invalidParameters.isEmpty()) {
-            throw new RuntimeException("Invalid parameters requested from AWS Parameter Store: " + invalidParameters);
-        }
+        
+        return parameterStore.getParameter(parameterName)
+            .map(Objects::toString)
+            .orElseThrow(() -> new RuntimeException(
+                String.format("No value found for parameter: %s", parameterName)));
     }
 }

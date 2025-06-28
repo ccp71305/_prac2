@@ -43,7 +43,7 @@
     <mybatis.version>3.5.13</mybatis.version>
     <mybatis.guice.version>4.0.0</mybatis.guice.version>
     <io.searchbox.jest.version>5.3.3</io.searchbox.jest.version>
-    <assertj.core.version>3.8.0</assertj.core.version>
+    <assertj.core.version>3.27.2</assertj.core.version>
     <jknack.handlebars.version>4.3.1</jknack.handlebars.version>
     <apache.poi.version>5.3.0</apache.poi.version>
     <jacoco.plugin.version>0.8.11</jacoco.plugin.version>
@@ -110,22 +110,7 @@
         <version>${mockito.version}</version>
         <scope>test</scope>
       </dependency>
-      <dependency>
-        <groupId>com.amazonaws</groupId>
-        <artifactId>aws-java-sdk-core</artifactId>
-        <version>${aws.java.sdk.version}</version>
-        <exclusions>
-          <exclusion>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-          </exclusion>
-        </exclusions>
-      </dependency>
-      <dependency>
-        <groupId>com.amazonaws</groupId>
-        <artifactId>aws-java-sdk-ssm</artifactId>
-        <version>${aws.java.sdk.version}</version>
-      </dependency>
+            
       <!-- Removed from java11 but required by jersey -->
       <dependency>
         <groupId>javax.xml.bind</groupId>
@@ -147,12 +132,7 @@
         <artifactId>javax.activation-api</artifactId>
         <version>1.2.0</version>
       </dependency>
-      <dependency>
-        <groupId>com.amazonaws</groupId>
-        <artifactId>aws-java-sdk-s3</artifactId>
-        <version>${aws.java.sdk.version}</version>
-      </dependency>
-
+      
       <dependency>
         <groupId>com.fasterxml.jackson.datatype</groupId>
         <artifactId>jackson-datatype-joda</artifactId>

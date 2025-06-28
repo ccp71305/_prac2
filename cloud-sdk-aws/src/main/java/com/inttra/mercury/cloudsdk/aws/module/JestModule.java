@@ -1,4 +1,4 @@
-package com.inttra.mercury.module;
+package com.inttra.mercury.cloudsdk.aws.module;
 
 import com.amazonaws.auth.AWSCredentialsProvider;
 import com.amazonaws.auth.DefaultAWSCredentialsProviderChain;
@@ -7,9 +7,9 @@ import com.amazonaws.regions.DefaultAwsRegionProviderChain;
 import com.amazonaws.util.StringUtils;
 import com.google.common.base.Supplier;
 import com.google.inject.AbstractModule;
-import com.inttra.mercury.config.ElasticSearchServiceConfig;
-import com.inttra.mercury.elasticsearch.JestClientBuilder;
-import com.inttra.mercury.elasticsearch.JestClientRetryHandler;
+import com.inttra.mercury.cloudsdk.config.ElasticSearchServiceConfig;
+import com.inttra.mercury.cloudsdk.elasticsearch.JestClientBuilder;
+import com.inttra.mercury.cloudsdk.elasticsearch.JestClientRetryHandler;
 import io.dropwizard.core.setup.Environment;
 import io.searchbox.client.JestClient;
 import io.searchbox.client.JestClientFactory;

@@ -1,4 +1,4 @@
-package com.inttra.mercury.messaging.config;
+package com.inttra.mercury.cloudsdk.aws.module;
 
 import com.amazonaws.AmazonClientException;
 import com.amazonaws.AmazonWebServiceRequest;

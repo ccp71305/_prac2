@@ -1,7 +1,6 @@
-package com.inttra.mercury.messaging.logging;
+package com.inttra.mercury.cloudsdk.notification.annotation;
 
 import com.google.inject.Singleton;
-import com.inttra.mercury.messaging.model.Annotations;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Map;
