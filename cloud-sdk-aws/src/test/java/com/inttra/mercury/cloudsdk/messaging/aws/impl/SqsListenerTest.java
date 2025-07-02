@@ -32,7 +32,9 @@ class SqsListenerTest {
         @Test
         void shouldThrowExceptionWhenQueueUrlIsNull() {
             // Arrange
+            @SuppressWarnings("unchecked")
             MessagingClient<String> messagingClient = mock(MessagingClient.class);
+            @SuppressWarnings("unchecked")
             BiConsumer<List<Message>, Consumer<Message>> taskProcessor = mock(BiConsumer.class);
             
             // Assert
@@ -45,7 +47,9 @@ class SqsListenerTest {
         @Test
         void shouldThrowExceptionWhenQueueUrlIsEmpty() {
             // Arrange
+            @SuppressWarnings("unchecked")
             MessagingClient<String> messagingClient = mock(MessagingClient.class);
+            @SuppressWarnings("unchecked")
             BiConsumer<List<Message>, Consumer<Message>> taskProcessor = mock(BiConsumer.class);
             
             // Assert
@@ -58,6 +62,7 @@ class SqsListenerTest {
     
     @Nested
     class PollAndExecuteTests {
+        @SuppressWarnings("unchecked")
         @Test
         void shouldSubmitMessagesToTaskProcessor() throws Exception {
             // Arrange
@@ -82,6 +87,7 @@ class SqsListenerTest {
             assertThat(messagesCaptor.getValue()).containsExactly(sqsMessage);
         }
         
+        @SuppressWarnings("unchecked")
         @Test
         void shouldDeleteMessageWhenConsumerIsCalled() throws Exception {
             // Arrange
@@ -109,6 +115,7 @@ class SqsListenerTest {
             verify(messagingClient).deleteMessage(QUEUE_URL, "rh2");
         }
         
+        @SuppressWarnings("unchecked")
         @Test
         void shouldNotCallTaskProcessorWhenNoMessages() throws Exception {
             // Arrange
@@ -131,6 +138,7 @@ class SqsListenerTest {
     
     @Nested
     class ShutdownTests {
+        @SuppressWarnings("unchecked")
         @Test
         void shouldStopStartupLoopAfterShutdown() throws Exception {
             // Arrange

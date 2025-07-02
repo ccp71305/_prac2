@@ -344,7 +344,6 @@ public class SqsMessagingClient<T> implements MessagingClient<T> {
      * 
      * @param message The AWS SQS Message to be converted
      * @return A QueueMessage containing the converted payload
-     * @param <T> The type of payload contained in the message
      */
     private QueueMessage<T> convertToQueueMessage(Message message) {
         T payload = messageConverter.fromString(message.body());
