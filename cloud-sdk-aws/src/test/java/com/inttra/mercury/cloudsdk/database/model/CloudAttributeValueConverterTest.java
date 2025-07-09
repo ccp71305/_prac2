@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 import java.math.BigDecimal;
@@ -114,18 +115,13 @@ class CloudAttributeValueConverterTest {
     @Nested
     class MapConversionTests {
         
-        @Test
-        void shouldHandleNullMap() {
-            // Arrange
-            CloudAttributeValue cav = CloudAttributeValue.ofMap(null);
-            
-            // Act
-            AttributeValue aws = CloudAttributeValueConverter.toAws(cav);
-            
-            // Assert
-            assertThat(aws.nul())
-                .withFailMessage("Expected NULL type when converting null value")
-                .isNull();
+        @ParameterizedTest
+        @NullSource
+        void shouldHandleNullMap(Map<String, CloudAttributeValue> map) {
+            // Act & Assert
+            assertThatThrownBy(() -> CloudAttributeValue.ofMap(map))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Map value cannot be null");
         }
         
         @Test
