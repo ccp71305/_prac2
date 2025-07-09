@@ -12,32 +12,48 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Configuration class for AWS DynamoDB client settings, extending base AWS configuration.
- * Uses the Builder pattern to create immutable configuration instances.
+ * Configuration class for AWS DynamoDB client settings.
+ * This class provides a comprehensive set of configuration options for creating and customizing
+ * a DynamoDB client instance using the builder pattern.
  *
+ * <p>Key features include:
  * <ul>
- *   <li>Client execution timeout (defaults to 30 seconds)</li>
- *   <li>Maximum connections (defaults to 50)</li>
- *   <li>Endpoint override</li>
- *   <li>Request timeout</li>
- *   <li>API call timeout</li>
- *   <li>API call attempt timeout</li>
- *   <li>Table name (optional, for convenience)</li>
+ *     <li>Timeout configurations (client execution, API call, request)</li>
+ *     <li>Connection pool management</li>
+ *     <li>Endpoint configuration</li>
+ *     <li>Read consistency settings</li>
+ *     <li>Table prefix management</li>
+ *     <li>Caching configuration</li>
+ *     <li>Performance monitoring and tracing</li>
+ *     <li>Table encryption settings</li>
+ *     <li>Capacity management</li>
  * </ul>
  *
- * <pre>
+ * <p>Example usage:
+ * <pre>{@code
  * DynamoDbClientConfig config = DynamoDbClientConfig.builder()
- *     .tableName("my-table")
- *     .maxConnections(100)
- *     .clientExecutionTimeout(Duration.ofSeconds(60))
+ *     .clientExecutionTimeout(Duration.ofSeconds(30))
+ *     .maxConnections(50)
+ *     .tablePrefix("_prod_")
+ *     .consistentRead(true)
  *     .build();
+ * }</pre>
+ *
+ * <p>The configuration supports different timeout levels that follow this hierarchy:
+ * <pre>
+ * clientExecutionTimeout (overall timeout)
+ * ├── apiCallTimeout (timeout for single API operation including retries)
+ * │   ├── apiCallAttemptTimeout (timeout for single attempt)
+ * │   └── requestTimeout (timeout for single HTTP request)
  * </pre>
  *
  * @see BaseAwsConfig
- * @see Duration
- * @see URI
- * @since 2.0.0
+ * @see BillingMode
+ * @see TableEncryptionConfig
+ * @see SecondaryIndexConfig
+ * @see RetryMode
  */
+
 @Getter
 public class DynamoDbClientConfig extends BaseAwsConfig {
     private static final Duration DEFAULT_CLIENT_EXECUTION_TIMEOUT = Duration.ofSeconds(30);
@@ -135,7 +151,7 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
         
         /**
          * Sets the client execution timeout for the DynamoDB client.
-         *
+         * <p>
          * The client execution timeout specifies the maximum amount of time allowed for a complete 
          * client request to finish, including retries. If the timeout is reached, the request will 
          * be aborted. This is optional and can be left unset.
@@ -322,7 +338,7 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
          *
          * <p>The cache TTL determines how long items remain in the cache before being evicted or refreshed.
          * This duration helps manage cache consistency and optimize performance.
-         * 
+         * <p> 
          * The cache stores DynamoDB table items (as Java objects or attribute maps) that have been 
          * read from DynamoDB, to avoid repeated reads for the same item within the TTL window.
          * 
@@ -339,7 +355,7 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
          * Sets the maximum size of the cache for the DynamoDB client.
          *
          * <p>The maximum cache size determines the largest number of items the cache can hold. 
-         * 
+         * <p> 
          * It helps manage memory usage and optimize cache performance. When the cache reaches 
          * its maximum size, older or least recently used items may be evicted to make room 
          * for new entries.</p>
@@ -366,10 +382,10 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
         
         /**
          * Enables or disables X-Ray tracing for the builder.
-         * 
+         * <p> 
          * Note that enabling X-Ray tracing may have some performance overhead and cost implications, 
          * so it's important to consider when and where to enable it based on your monitoring needs.
-         *
+         * <p>
          * It's particularly useful when you need to:
          * - Debug complex distributed systems
          * - Monitor application performance
@@ -446,7 +462,7 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
         
         /**
          * Builds and validates an instance of {@link DynamoDbClientConfig} based on the current configuration settings.
-         *
+         * <p>
          * This method performs several validation checks on the configuration parameters, including:
          * <ul>
          *     <li>Ensuring positive and non-zero values for timeouts, if provided.</li>
@@ -484,6 +500,8 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
                 throw new IllegalArgumentException("Request timeout must be a positive duration.");
             }
             
+            validateSecondaryIndexes(secondaryIndexes);
+            validateTableEncryptionConfig(tableEncryptionConfig);
             validateTablePrefix(tablePrefix);
             validateCacheConfiguration(cacheTtl, maxCacheSize);
             
@@ -560,13 +578,13 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
          * to ensure they meet predefined constraints. This method checks if each 
          * timeout parameter respects the acceptable boundaries relative to other 
          * related timeout parameters.
-         *
+         * <p>
          * The hierarchy evaluations performed by this method include:
          * - Ensures the API call timeout does not exceed the client execution timeout.
          * - Ensures the API call attempt timeout does not exceed the client execution timeout.
          * - Ensures the request timeout does not exceed the API call timeout.
          * - Ensures the request timeout does not exceed the API call attempt timeout.
-         *
+         * <p>
          * If any of these conditions are violated, this method raises the appropriate 
          * errors by invoking the helper `validateTimeoutOrder` method with detailed 
          * error messages.
@@ -625,6 +643,9 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
                 if (readCapacityUnits == null || writeCapacityUnits == null) {
                     throw new IllegalArgumentException("Read and write capacity units must be set for PROVISIONED billing mode.");
                 }
+                if (readCapacityUnits <= 0 || writeCapacityUnits <= 0) {
+                    throw new IllegalArgumentException("Read and write capacity units must be positive for PROVISIONED billing mode.");
+                }
             } else if (billingMode == BillingMode.PAY_PER_REQUEST) {
                 if (readCapacityUnits != null || writeCapacityUnits != null) {
                     throw new IllegalArgumentException("Read and write capacity units must not be set for PAY_PER_REQUEST billing mode.");
@@ -632,6 +653,45 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
             }
         }
         
+        /**
+         * Validates a list of secondary index configurations to ensure 
+         * each index has a non-null and non-empty name.
+         *
+         * @param secondaryIndexes A list of {@link SecondaryIndexConfig} objects representing 
+         *                         the secondary indexes to be validated. If null, no validation is performed.
+         *                         Each {@link SecondaryIndexConfig} in the list must have a non-null 
+         *                         and non-empty index name; otherwise, an {@link IllegalArgumentException}
+         *                         is thrown.
+         */
+        private void validateSecondaryIndexes(List<SecondaryIndexConfig> secondaryIndexes) {
+            if (secondaryIndexes != null) {
+                for (SecondaryIndexConfig idx : secondaryIndexes) {
+                    if (idx.getIndexName() == null || idx.getIndexName().isEmpty()) {
+                        throw new IllegalArgumentException("Index name must not be null or empty");
+                    }
+                    if (idx.getKeyAttributes() == null || idx.getKeyAttributes().isEmpty()) {
+                        throw new IllegalArgumentException("Key attributes must not be null or empty");
+                    }
+                }
+            }
+        }
+        
+        /**
+         * Validates the provided table encryption configuration. If the encryption type is 
+         * set to CUSTOMER_MANAGED, ensures that a valid KMS Key ARN is provided.
+         *
+         * @param tableEncryptionConfig the {@code TableEncryptionConfig} instance to validate.
+         *                              It may be {@code null}.
+         * @throws IllegalArgumentException if the encryption type is CUSTOMER_MANAGED 
+         *                                  and KMS Key ARN is either {@code null} or empty.
+         */
+        private void validateTableEncryptionConfig(TableEncryptionConfig tableEncryptionConfig) {
+            if (tableEncryptionConfig != null
+                && tableEncryptionConfig.getEncryptionType() == TableEncryptionConfig.EncryptionType.CUSTOMER_MANAGED
+                && (tableEncryptionConfig.getKmsKeyArn() == null || tableEncryptionConfig.getKmsKeyArn().isEmpty())) {
+                throw new IllegalArgumentException("KMS Key ARN must be set for CUSTOMER_MANAGED encryption");
+            }
+        }
         
     }
     

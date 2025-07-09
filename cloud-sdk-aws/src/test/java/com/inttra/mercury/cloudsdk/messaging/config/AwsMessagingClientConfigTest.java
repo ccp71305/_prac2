@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 
 import java.net.URI;
 import java.time.Duration;
@@ -29,7 +29,7 @@ class AwsMessagingClientConfigTest {
     private static final AwsRegionWrapper REGION = AwsRegionWrapper.of("us-east-1");
     
     private static final AwsCredentialsProviderWrapper CREDS =
-        AwsCredentialsProviderWrapper.of(AnonymousCredentialsProvider.create());
+        AwsCredentialsProviderWrapper.of(DefaultCredentialsProvider.create());
     
     @Nested
     class BuilderValidationTests {
