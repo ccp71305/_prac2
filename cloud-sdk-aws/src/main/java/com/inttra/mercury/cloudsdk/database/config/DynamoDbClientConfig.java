@@ -80,6 +80,7 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
     private final Long readCapacityUnits;
     private final Long writeCapacityUnits;
     private final RetryMode retryMode;
+    private final Boolean enableEnhancedClient;
     
     private static final String TABLE_PREFIX_PATTERN = "^_(prod|qa|int|cvt)_$";
     
@@ -112,6 +113,7 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
         this.readCapacityUnits = builder.readCapacityUnits;
         this.writeCapacityUnits = builder.writeCapacityUnits;
         this.retryMode = builder.retryMode;
+        this.enableEnhancedClient = builder.enableEnhancedClient;
     }
     
     /**
@@ -147,7 +149,8 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
         private TableEncryptionConfig tableEncryptionConfig;
         private Long readCapacityUnits;
         private Long writeCapacityUnits;
-        private RetryMode retryMode;        
+        private RetryMode retryMode; 
+        private Boolean enableEnhancedClient;
         
         /**
          * Sets the client execution timeout for the DynamoDB client.
@@ -457,6 +460,11 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
          */
         public Builder retryMode(RetryMode retryMode) {
             this.retryMode = retryMode;
+            return this;
+        }
+        
+        public Builder getEnabledEnhancedClient(Boolean enabled) {
+            this.enableEnhancedClient = enabled;
             return this;
         }
         
