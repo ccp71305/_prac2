@@ -8,6 +8,9 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
+#### OWASP Issuess - ION-12343 (v1.R.01.017)
+1. ION-12343 Excluded HttpClient5 from Dropwizard (4.0.10) and added latest as an External Dependency. As the Owasp High Vulnerability issue with HttpClient5 as the lower version was used in Dropwizard 4.0.10.
+
 
 #### OWASP Issuess - ION-12343 (v1.R.01.016)
 1. ION-12343 Reverted dropwizard version from 4.0.13 to 4.0.10 as there were some issues with the logging in the latest version.
