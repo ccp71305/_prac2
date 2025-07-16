@@ -2,6 +2,7 @@ package com.inttra.mercury.cloudsdk.database.factory;
 
 import com.inttra.mercury.cloudsdk.database.api.DatabaseRepository;
 import com.inttra.mercury.cloudsdk.database.config.DynamoDbClientConfig;
+import com.inttra.mercury.cloudsdk.database.config.DynamoRepositoryConfig;
 import com.inttra.mercury.cloudsdk.database.impl.EnhancedDynamoRepository;
 import com.inttra.mercury.cloudsdk.database.impl.StandardDynamoRepository;
 import com.inttra.mercury.cloudsdk.database.model.ReflectionEntityMapper;
@@ -45,17 +46,18 @@ public final class DynamoRepositoryFactory {
      */
     public static <T> DatabaseRepository<T> createRepository(DynamoDbClientConfig config,
                                                              String tableName,
-                                                             Class<T> itemClass) {
+                                                             Class<T> itemClass,
+                                                             DynamoRepositoryConfig repositoryConfig) {
         validateConfig(config);
         if(Boolean.TRUE.equals(config.getEnableEnhancedClient())) {
             DynamoDbEnhancedClient enhancedClient = DynamoDbEnhancedClient.builder()
                 .dynamoDbClient(createDynamoDbClient(config))
                     .build();
             
-            return new EnhancedDynamoRepository<T>(enhancedClient, tableName, itemClass);
+            return new EnhancedDynamoRepository<T>(enhancedClient, tableName, itemClass, repositoryConfig);
         } else {
             return new StandardDynamoRepository<T>(
-                createDynamoDbClient(config), tableName, new ReflectionEntityMapper<>(itemClass));
+                createDynamoDbClient(config), tableName, new ReflectionEntityMapper<>(itemClass), repositoryConfig);
         }
     }
     

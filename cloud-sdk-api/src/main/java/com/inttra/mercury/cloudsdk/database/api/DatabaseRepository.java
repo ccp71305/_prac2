@@ -20,7 +20,7 @@ public interface DatabaseRepository<T> {
     void deleteById(String partitionKey, String sortKey);
     
     // Batch operations
-    void batchSave(List<T> items);
+    List<T> batchSave(List<T> items, boolean ignoreDuplicates, boolean retry);
     List<T> batchGetByIds(List<String> partitionKeys, List<String> sortKeys);
     void batchDelete(List<T> items);
     

@@ -9,10 +9,10 @@ import java.util.Map;
  */
 public interface QuerySpec {
     String getTableName();
-    String getIndexName();
+    String getIndexName(); // TODO Consider Optional<T>
     String getPartitionKeyName();
     CloudAttributeValue getPartitionKeyValue();
-    String getSortKeyName();
+    String getSortKeyName(); // TODO Consider Optional<T>
     String getSortKeyCondition();
     CloudAttributeValue getSortKeyValue();
     Map<String, String> getFilterExpressions();

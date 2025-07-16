@@ -72,7 +72,7 @@ class DynamoDbClientConfigTest {
                 .tableEncryptionConfig(encryption)
                 .readCapacityUnits(10L)
                 .writeCapacityUnits(5L)
-                .retryMode(RetryMode.ADAPTIVE)
+                .retryMode(RetryMode.ADAPTIVE) // TODO fix deprecated 
                 .build();
             
             // Assert
@@ -97,7 +97,7 @@ class DynamoDbClientConfigTest {
             assertThat(config.getTableEncryptionConfig()).isEqualTo(encryption);
             assertThat(config.getReadCapacityUnits()).isEqualTo(10L);
             assertThat(config.getWriteCapacityUnits()).isEqualTo(5L);
-            assertThat(config.getRetryMode()).isEqualTo(RetryMode.ADAPTIVE);
+            assertThat(config.getRetryMode()).isEqualTo(RetryMode.ADAPTIVE); // TODO fix deprecated
         }
         
         @ParameterizedTest
