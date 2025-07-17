@@ -1,28 +1,28 @@
 package com.inttra.mercury.cloudsdk.database.integration;
 
+import com.inttra.mercury.cloudsdk.database.converter.DateEpochSecondAttributeConverter;
+import com.inttra.mercury.cloudsdk.database.converter.OffsetDateTimeTypeConverter;
 import lombok.Getter;
 import lombok.Setter;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbConvertedBy;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortKey;
+
+import java.time.OffsetDateTime;
+import java.util.Date;
 
 @Setter
 @DynamoDbBean
 public class TestEntity {
-    @Override
-    public String toString() {
-        final StringBuilder sb = new StringBuilder("TestEntity{");
-        sb.append("pk='").append(pk).append('\'');
-        sb.append(", sk='").append(sk).append('\'');
-        sb.append(", data='").append(data).append('\'');
-        sb.append('}');
-        return sb.toString();
-    }
     
     private String pk;
     private String sk;
     @Getter
     private String data;
+
+    private Date createdAt;
+    private OffsetDateTime offsetDateTime;
     
     @DynamoDbPartitionKey
     public String getPk() {
@@ -32,21 +32,65 @@ public class TestEntity {
         return pk;
     }
     
-    public void setPk(String pk) {
-        if (pk == null) {
-            throw new IllegalArgumentException("Partition key cannot be null");
-        }
-        this.pk = pk;
+    // Add the converter annotation to the getter method
+    @DynamoDbConvertedBy(DateEpochSecondAttributeConverter.class)
+    public Date getCreatedAt() {
+        return createdAt;
     }
     
+    @DynamoDbConvertedBy(OffsetDateTimeTypeConverter.class)
+    public OffsetDateTime getOffsetDateTime() {
+        return offsetDateTime;
+    }
     
     @DynamoDbSortKey
     public String getSk() { return sk; }
     
-    public TestEntity() {}
+    public TestEntity() {
+        this(null, null, null, null, null);
+    }
+    
     public TestEntity(String pk, String sk, String data) {
+        this(pk, sk, data, null, null);
+    }
+    
+    public TestEntity(String pk, String sk, String data, Date createdAt, OffsetDateTime offsetDateTime) {
         setPk(pk);
         this.sk = sk;
         this.data = data;
+        this.createdAt = createdAt;
+        this.offsetDateTime = offsetDateTime;
+    }
+    
+    @Override
+    public boolean equals(final Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        final TestEntity that = (TestEntity) o;
+        return java.util.Objects.equals(pk, that.pk)
+            && java.util.Objects.equals(sk, that.sk)
+            && java.util.Objects.equals(data, that.data)
+            && java.util.Objects.equals(createdAt, that.createdAt)
+            && java.util.Objects.equals(offsetDateTime, that.offsetDateTime);
+    }
+    
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(pk, sk, data, createdAt, offsetDateTime);
+    }
+    
+    @Override
+    public String toString() {
+        return "TestEntity{" +
+            "pk='" + pk + '\'' +
+            ", sk='" + sk + '\'' +
+            ", data='" + data + '\'' +
+            ", createdAt=" + createdAt +
+            ", offsetDateTime=" + offsetDateTime +
+            '}';
     }
 }

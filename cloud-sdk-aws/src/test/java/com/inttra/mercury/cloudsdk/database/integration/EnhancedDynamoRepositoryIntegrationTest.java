@@ -10,6 +10,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeDefinition;
 import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
@@ -21,19 +23,22 @@ import software.amazon.awssdk.services.dynamodb.model.ResourceInUseException;
 import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException;
 import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 @Slf4j
-class EnhancedDynamoRepositoryIT extends BaseDynamoIntegrationTest {
+class EnhancedDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest {
     
     private static EnhancedDynamoRepository<TestEntity> repository;
     
@@ -490,6 +495,136 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIntegrationTest {
             for (TestEntity item : items) {
                 assertThat(repository.findById(item.getPk(), item.getSk()))
                     .isEmpty();
+            }
+        }
+    }
+
+    @Nested
+    class DateFieldIntegrationTests {
+        @Test
+        void shouldSaveAndLoadDateField() {
+            // Arrange
+            final Date now = new Date();
+            final TestEntity entity = new TestEntity();
+            entity.setPk("pk-date");
+            entity.setSk("sk-date");
+            entity.setData("with-date");
+            entity.setCreatedAt(now);
+
+            // Act
+            repository.save(entity);
+            final Optional<TestEntity> loaded = repository.findById("pk-date", "sk-date");
+
+            // Assert
+            assertThat(loaded).isPresent();
+            assertThat(loaded.get().getCreatedAt()).isNotNull();
+            assertThat(loaded.get().getCreatedAt().getTime() / 1000)
+                    .isEqualTo(now.getTime() / 1000);
+        }
+        static List<Date> dateProvider() {
+            return Arrays.asList(
+                new Date(0), // Epoch (past)
+                new Date(System.currentTimeMillis()), // Now
+                new Date(System.currentTimeMillis() + 86400_000L), // Future (1 day ahead)
+                null // Null case
+            );
+        }
+        
+        @ParameterizedTest
+        @MethodSource("dateProvider")
+        void shouldSaveAndLoadVariousDateValues(Date testDate) {
+            // Arrange
+            final TestEntity entity = new TestEntity();
+            entity.setPk("pk-date-param");
+            entity.setSk("sk-date-param-" + (testDate == null ? "null" : testDate.getTime()));
+            entity.setData("with-date");
+            entity.setCreatedAt(testDate);
+            
+            // Act
+            repository.save(entity);
+            final Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            
+            // Assert
+            assertThat(loaded).isPresent();
+            if (testDate == null) {
+                assertThat(loaded.get().getCreatedAt()).isNull();
+            } else {
+                assertThat(loaded.get().getCreatedAt().getTime() / 1000)
+                    .isEqualTo(testDate.getTime() / 1000);
+            }
+        }
+    }
+    
+    @Test
+    void shouldPreserveDateFieldOnRoundTrip() {
+        // Arrange
+        final Date now = new Date();
+        final TestEntity entity = new TestEntity("pk-roundtrip", "sk-roundtrip", "data-roundtrip");
+        entity.setCreatedAt(now);
+        
+        // Act
+        repository.save(entity);
+        final Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+        
+        // Assert
+        assertThat(loaded).isPresent();
+        assertThat(loaded.get().getCreatedAt()).isNotNull();
+        assertThat(loaded.get().getCreatedAt().getTime() / 1000)
+            .isEqualTo(now.getTime() / 1000);
+    }
+    
+    @Nested
+    class OffsetDateTimeFieldIntegrationTests {
+        
+        static Stream<OffsetDateTime> offsetDateTimeProvider() {
+            return Stream.of(
+                OffsetDateTime.parse("2025-07-16T12:34:56+02:00"),
+                OffsetDateTime.parse("2000-01-01T00:00:00Z"),
+                OffsetDateTime.now(),
+                null
+            );
+        }
+        
+        @ParameterizedTest
+        @MethodSource("offsetDateTimeProvider")
+        void shouldSaveAndLoadVariousOffsetDateTimeValues(OffsetDateTime testValue) {
+            // Arrange
+            final TestEntity entity = new TestEntity();
+            entity.setPk("pk-odt");
+            entity.setSk("sk-odt-" + (testValue == null ? "null" : testValue.toString()));
+            entity.setData("with-odt");
+            entity.setOffsetDateTime(testValue);
+            
+            // Act
+            repository.save(entity);
+            final Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            
+            // Assert
+            assertThat(loaded).isPresent();
+            if (testValue == null) {
+                assertThat(loaded.get().getOffsetDateTime()).isNull();
+            } else {
+                assertThat(loaded.get().getOffsetDateTime()).isEqualTo(testValue);
+            }
+        }
+        
+        @ParameterizedTest
+        @MethodSource("offsetDateTimeProvider")
+        void shouldPreserveOffsetDateTimeOnRoundTrip(OffsetDateTime testValue) {
+            // Arrange
+            final TestEntity entity = new TestEntity("pk-odt-rt", "sk-odt-rt-" + (testValue == null ? "null" : testValue.toString()), "data-odt-rt");
+            entity.setOffsetDateTime(testValue);
+            
+            // Act
+            repository.save(entity);
+            final Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            
+            // Assert
+            assertThat(loaded).isPresent();
+            if (testValue == null) {
+                assertThat(loaded.get().getOffsetDateTime()).isNull();
+            } else {
+                assertThat(loaded.get().getOffsetDateTime()).isEqualTo(testValue);
             }
         }
     }

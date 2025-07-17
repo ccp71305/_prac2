@@ -11,6 +11,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import software.amazon.awssdk.services.dynamodb.model.AttributeDefinition;
 import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
 import software.amazon.awssdk.services.dynamodb.model.KeySchemaElement;
@@ -20,10 +22,14 @@ import software.amazon.awssdk.services.dynamodb.model.ResourceInUseException;
 import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException;
 import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -38,7 +44,7 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
     
     @BeforeAll
     static void setupTableAndRepo() {
-        createTableIfNotExists(TEST_TABLE_NAME);
+        createTableIfNotExists();
         
         log.info("Waiting for table to become ACTIVE...");
         while (true) {
@@ -408,14 +414,135 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
         }
     }
     
-    private static void createTableIfNotExists(String tableName) {
+    @Nested
+    class DateFieldIntegrationTests {
+        
+        /**
+         * Provides a variety of Date values for parameterized tests.
+         *
+         * @return list of Date values including past, present, future, and null
+         */
+        static List<Date> dateProvider() {
+            return Arrays.asList(
+                new Date(0), // Epoch (past)
+                new Date(System.currentTimeMillis()), // Now
+                new Date(System.currentTimeMillis() + 86400_000L), // Future (1 day ahead)
+                null // Null case
+            );
+        }
+        
+        /**
+         * Verifies that Date fields are persisted and loaded correctly, including null handling.
+         *
+         * @param testDate the Date value to test
+         */
+        @ParameterizedTest
+        @MethodSource("dateProvider")
+        void shouldSaveAndLoadVariousDateValues(Date testDate) {
+            // Arrange
+            final TestEntity entity = new TestEntity("pk-date", "sk-date-" + (testDate == null ? "null" : testDate.getTime()), "with-date");
+            entity.setCreatedAt(testDate);
+            
+            // Act
+            repository.save(entity);
+            final Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            
+            // Assert
+            assertThat(loaded).isPresent();
+            if (testDate == null) {
+                assertThat(loaded.get().getCreatedAt()).isNull();
+            } else {
+                assertThat(loaded.get().getCreatedAt().getTime() / 1000)
+                    .isEqualTo(testDate.getTime() / 1000);
+            }
+        }
+        
+        /**
+         * Verifies round-trip consistency for Date fields.
+         */
+        @Test
+        void shouldPreserveDateFieldOnRoundTrip() {
+            // Arrange
+            final Date now = new Date();
+            final TestEntity entity = new TestEntity("pk-roundtrip", "sk-roundtrip", "data-roundtrip");
+            entity.setCreatedAt(now);
+            
+            // Act
+            repository.save(entity);
+            final Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            
+            // Assert
+            assertThat(loaded).isPresent();
+            assertThat(loaded.get().getCreatedAt()).isNotNull();
+            assertThat(loaded.get().getCreatedAt().getTime() / 1000)
+                .isEqualTo(now.getTime() / 1000);
+        }
+    }
+    
+    @Nested
+    class OffsetDateTimeFieldIntegrationTests {
+        
+        static Stream<OffsetDateTime> offsetDateTimeProvider() {
+            return Stream.of(
+                OffsetDateTime.parse("2025-07-16T12:34:56+02:00"),
+                OffsetDateTime.parse("2000-01-01T00:00:00Z"),
+                OffsetDateTime.now(),
+                null
+            );
+        }
+        
+        @ParameterizedTest
+        @MethodSource("offsetDateTimeProvider")
+        void shouldSaveAndLoadVariousOffsetDateTimeValues(OffsetDateTime testValue) {
+            // Arrange
+            final TestEntity entity = new TestEntity();
+            entity.setPk("pk-odt");
+            entity.setSk("sk-odt-" + (testValue == null ? "null" : testValue.toString()));
+            entity.setData("with-odt");
+            entity.setOffsetDateTime(testValue);
+            
+            // Act
+            repository.save(entity);
+            final java.util.Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            
+            // Assert
+            assertThat(loaded).isPresent();
+            if (testValue == null) {
+                assertThat(loaded.get().getOffsetDateTime()).isNull();
+            } else {
+                assertThat(loaded.get().getOffsetDateTime()).isEqualTo(testValue);
+            }
+        }
+        
+        @ParameterizedTest
+        @MethodSource("offsetDateTimeProvider")
+        void shouldPreserveOffsetDateTimeOnRoundTrip(OffsetDateTime testValue) {
+            // Arrange
+            final TestEntity entity = new TestEntity("pk-odt-rt", "sk-odt-rt-" + (testValue == null ? "null" : testValue.toString()), "data-odt-rt");
+            entity.setOffsetDateTime(testValue);
+            
+            // Act
+            repository.save(entity);
+            final java.util.Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            
+            // Assert
+            assertThat(loaded).isPresent();
+            if (testValue == null) {
+                assertThat(loaded.get().getOffsetDateTime()).isNull();
+            } else {
+                assertThat(loaded.get().getOffsetDateTime()).isEqualTo(testValue);
+            }
+        }
+    }
+    
+    private static void createTableIfNotExists() {
         try {
-            dynamoDbClient.describeTable(r -> r.tableName(tableName));
-            log.info("Table {} already exists", tableName);
+            dynamoDbClient.describeTable(r -> r.tableName(StandardDynamoRepositoryIntegrationTest.TEST_TABLE_NAME));
+            log.info("Table {} already exists", StandardDynamoRepositoryIntegrationTest.TEST_TABLE_NAME);
         } catch (ResourceNotFoundException e) {
             try {
                 dynamoDbClient.createTable(CreateTableRequest.builder()
-                    .tableName(tableName)
+                    .tableName(StandardDynamoRepositoryIntegrationTest.TEST_TABLE_NAME)
                     .keySchema(
                         KeySchemaElement.builder().attributeName("pk").keyType(KeyType.HASH).build(),
                         KeySchemaElement.builder().attributeName("sk").keyType(KeyType.RANGE).build())
@@ -426,9 +553,9 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
                         ProvisionedThroughput.builder().readCapacityUnits(5L).writeCapacityUnits(5L).build())
                     .build());
                 
-                log.info("Table {} created successfully", tableName);
+                log.info("Table {} created successfully", StandardDynamoRepositoryIntegrationTest.TEST_TABLE_NAME);
             } catch (ResourceInUseException ignored) {
-                log.info("Table {} is being created by another thread", tableName);
+                log.info("Table {} is being created by another thread", StandardDynamoRepositoryIntegrationTest.TEST_TABLE_NAME);
             }
         }
     }

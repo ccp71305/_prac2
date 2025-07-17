@@ -2,6 +2,9 @@ package com.inttra.mercury.cloudsdk.database.model;
 
 import lombok.Getter;
 
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -81,6 +84,22 @@ public final class CloudAttributeValue {
     }
     
     /**
+     * Creates a CloudAttributeValue from a {@link Date}, storing it as epoch seconds.
+     *
+     * @param date the date to convert; must not be null
+     * @return a CloudAttributeValue representing the epoch seconds
+     * @throws IllegalArgumentException if date is null
+     * @since 1.0
+     */
+    public static CloudAttributeValue ofDate(final Date date) {
+        if (date == null) {
+            throw new IllegalArgumentException("date cannot be null");
+        }
+        final long epochSeconds = date.getTime() / 1000;
+        return ofNumber(epochSeconds);
+    }
+    
+    /**
      * Creates a {@link CloudAttributeValue} instance based on the type of the provided value.
      *
      * <p>This method supports the following types:
@@ -107,17 +126,24 @@ public final class CloudAttributeValue {
             return CloudAttributeValue.ofNumber((Number) value);
         } else if (value instanceof Boolean) {
             return CloudAttributeValue.ofBoolean((Boolean) value);
-        } else if (value instanceof java.util.List) {
+        } else if (value instanceof List) {
             @SuppressWarnings("unchecked")
-            java.util.List<CloudAttributeValue> list = (java.util.List<CloudAttributeValue>) value;
+            List<CloudAttributeValue> list = (List<CloudAttributeValue>) value;
             return CloudAttributeValue.ofList(list);
-        } else if (value instanceof java.util.Map) {
+        } else if (value instanceof Map) {
             @SuppressWarnings("unchecked")
-            java.util.Map<String, CloudAttributeValue> map = (java.util.Map<String, CloudAttributeValue>) value;
+            Map<String, CloudAttributeValue> map = (Map<String, CloudAttributeValue>) value;
             return CloudAttributeValue.ofMap(map);
+        } else if (value instanceof Date) {
+            // Convert Date to epoch seconds (long)
+            long epochSeconds = ((Date) value).getTime() / 1000;
+            return CloudAttributeValue.ofNumber(epochSeconds);
+        } else if (value instanceof OffsetDateTime) {
+            // Convert OffsetDateTime to ISO-8601 string
+            return CloudAttributeValue.ofString(((OffsetDateTime) value).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
         } else {
             throw new IllegalArgumentException("Unsupported value type for CloudAttributeValue: " +
-                (value == null ? "null" : value.getClass()));
+                value.getClass());
         }
     }
     

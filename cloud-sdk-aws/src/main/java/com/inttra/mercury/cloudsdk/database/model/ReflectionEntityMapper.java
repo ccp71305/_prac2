@@ -3,6 +3,9 @@ package com.inttra.mercury.cloudsdk.database.model;
 import com.inttra.mercury.cloudsdk.database.api.EntityMapper;
 
 import java.lang.reflect.Field;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -133,7 +136,16 @@ public class ReflectionEntityMapper<T> implements EntityMapper<T> {
                     Field field = type.getDeclaredField(entry.getKey());
                     field.setAccessible(true);
                     Object value = entry.getValue().getValue();
-                    field.set(instance, value);
+                    // Handle Date fields specially
+                    if (field.getType().equals(Date.class) && value instanceof Number) {
+                        // Convert epoch seconds to Date
+                        field.set(instance, new Date(((Number) value).longValue() * 1000));
+                    } else if (field.getType().equals(OffsetDateTime.class) && value instanceof String) {
+                        // Convert ISO-8601 string to OffsetDateTime
+                        field.set(instance, OffsetDateTime.parse((String) value, DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+                    }else {
+                        field.set(instance, value);
+                    }
                 } catch (NoSuchFieldException ignored) {
                     // Ignore unknown fields
                 }
