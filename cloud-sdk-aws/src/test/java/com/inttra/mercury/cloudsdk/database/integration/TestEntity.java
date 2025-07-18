@@ -1,5 +1,6 @@
 package com.inttra.mercury.cloudsdk.database.integration;
 
+import com.inttra.mercury.cloudsdk.database.annotation.Table;
 import com.inttra.mercury.cloudsdk.database.converter.DateEpochSecondAttributeConverter;
 import com.inttra.mercury.cloudsdk.database.converter.OffsetDateTimeTypeConverter;
 import lombok.Getter;
@@ -14,6 +15,7 @@ import java.util.Date;
 
 @Setter
 @DynamoDbBean
+@Table(name = "Orders", readCapacity = 10, writeCapacity = 20)
 public class TestEntity {
     
     private String pk;

@@ -201,6 +201,13 @@
             <artifactId>slf4j-api</artifactId>
             <version>2.0.13</version>
         </dependency>
+        
+        <!-- drop wizard CLI and config -->
+        <dependency>
+            <groupId>io.dropwizard</groupId>
+            <artifactId>dropwizard-core</artifactId>
+            <version>4.0.10</version>
+        </dependency>
 
         <!-- testing dependencies below -->
         
