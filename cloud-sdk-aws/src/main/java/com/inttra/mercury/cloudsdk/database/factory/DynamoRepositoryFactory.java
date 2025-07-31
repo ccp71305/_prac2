@@ -1,6 +1,8 @@
 package com.inttra.mercury.cloudsdk.database.factory;
 
+import com.inttra.mercury.cloudsdk.database.annotation.Table;
 import com.inttra.mercury.cloudsdk.database.api.DatabaseRepository;
+import com.inttra.mercury.cloudsdk.database.api.id.EntityId;
 import com.inttra.mercury.cloudsdk.database.config.DynamoDbClientConfig;
 import com.inttra.mercury.cloudsdk.database.config.DynamoRepositoryConfig;
 import com.inttra.mercury.cloudsdk.database.impl.EnhancedDynamoRepository;
@@ -8,6 +10,7 @@ import com.inttra.mercury.cloudsdk.database.impl.StandardDynamoRepository;
 import com.inttra.mercury.cloudsdk.database.model.ReflectionEntityMapper;
 import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
+import software.amazon.awssdk.core.retry.RetryMode;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.regions.Region;
@@ -44,31 +47,48 @@ public final class DynamoRepositoryFactory {
      * @return A configured DatabaseClient instance
      * @throws IllegalArgumentException if the config is invalid
      */
-    public static <T> DatabaseRepository<T> createRepository(DynamoDbClientConfig config,
-                                                             String tableName,
-                                                             Class<T> itemClass,
-                                                             DynamoRepositoryConfig repositoryConfig) {
+    public static <T, ID extends EntityId> DatabaseRepository<T, ID > createRepository(DynamoDbClientConfig config,
+                                                                                     String tableName,
+                                                                                     Class<T> itemClass,
+                                                                                     DynamoRepositoryConfig repositoryConfig) {
         validateConfig(config);
         if(Boolean.TRUE.equals(config.getEnableEnhancedClient())) {
             DynamoDbEnhancedClient enhancedClient = DynamoDbEnhancedClient.builder()
                 .dynamoDbClient(createDynamoDbClient(config))
                     .build();
             
-            return new EnhancedDynamoRepository<T>(enhancedClient, tableName, itemClass, repositoryConfig);
+            return new EnhancedDynamoRepository<T, ID>(
+                createDynamoDbClient(config),
+                enhancedClient,
+                tableName,
+                itemClass,
+                new ReflectionEntityMapper<>(itemClass),
+                repositoryConfig
+            );
         } else {
-            return new StandardDynamoRepository<T>(
-                createDynamoDbClient(config), tableName, new ReflectionEntityMapper<>(itemClass), repositoryConfig);
+            // Use annotation-based key detection for ReflectionEntityMapper
+            final ReflectionEntityMapper<T, ID> mapper = new ReflectionEntityMapper<>(itemClass);
+            return new StandardDynamoRepository<>(createDynamoDbClient(config), tableName, mapper, repositoryConfig);
         }
     }
     
     private static DynamoDbClient createDynamoDbClient(DynamoDbClientConfig config) {
-        return DynamoDbClient.builder()
+        
+        
+        var builder = DynamoDbClient.builder()
             .region(config.getRegion().getRegionDelegate())
             .credentialsProvider(config.getCredentialsProvider().getCredentialProviderDelegate())
             .overrideConfiguration(createOverrideConfig(config))
             .httpClient(config.getHttpClient() != null
                 ? config.getHttpClient().getTypedClient()
-                : createHttpClient()).build();
+                : createHttpClient());
+        
+        if (config.getEndpointOverride() != null) {
+            validateEndpoint(config.getEndpointOverride());
+            builder.endpointOverride(config.getEndpointOverride());
+        }
+        
+        return builder.build();
     }
     
     // todo default repository 
@@ -91,7 +111,8 @@ public final class DynamoRepositoryFactory {
         Optional.ofNullable(config.getApiCallAttemptTimeout())
             .ifPresent(overrideBuilder::apiCallAttemptTimeout);
         
-        // TODO retry mode
+        Optional.ofNullable(config.getRetryMode())
+            .ifPresent(mode -> overrideBuilder.retryStrategy(RetryMode.valueOf(mode.name())));
         
         return overrideBuilder.build();
     }
@@ -145,4 +166,95 @@ public final class DynamoRepositoryFactory {
             throw new IllegalArgumentException("Endpoint override must be an absolute URI");
         }
     }
+    
+    /**
+     * Factory method to create a StandardDynamoRepository.
+     *
+     * @param config DynamoDbClientConfig for client setup
+     * @param tableName Name of the DynamoDB table
+     * @param itemClass Entity class type
+     * @param repositoryConfig Additional repository config
+     * @return StandardDynamoRepository instance
+     */
+    public static <T, ID extends EntityId> StandardDynamoRepository<T, ID> createStandardRepository(
+        DynamoDbClientConfig config,
+        String tableName,
+        Class<T> itemClass,
+        DynamoRepositoryConfig repositoryConfig) {
+        
+        validateConfig(config);
+        DynamoDbClient client = createDynamoDbClient(config);
+        ReflectionEntityMapper<T, ID> mapper = new ReflectionEntityMapper<>(itemClass);
+        return new StandardDynamoRepository<>(client, tableName, mapper, repositoryConfig);
+    }/**
+     * Creates a StandardDynamoRepository with the default configuration.
+     *
+     * @param config DynamoDbClientConfig for client setup
+     * @param itemClass Entity class type
+     * @return StandardDynamoRepository instance
+     * @throws IllegalArgumentException if config or itemClass is null
+     * @since 2.0.0
+     */
+    public static <T, ID extends EntityId> StandardDynamoRepository<T, ID> createDefaultStandardRepository(
+        final DynamoDbClientConfig config,
+        final Class<T> itemClass) {
+        validateConfig(config);
+        if (itemClass == null) {
+            throw new IllegalArgumentException("itemClass must not be null");
+        }
+        final String defaultTableName = extractTableName(itemClass);
+        final DynamoRepositoryConfig defaultRepoConfig = DynamoRepositoryConfig.builder().domainType(itemClass).build();
+        return createStandardRepository(config, defaultTableName, itemClass, defaultRepoConfig);
+    }
+    
+    /**
+     * Creates an EnhancedDynamoRepository with the default configuration.
+     *
+     * @param config DynamoDbClientConfig for client setup
+     * @param itemClass Entity class type
+     * @return EnhancedDynamoRepository instance
+     * @throws IllegalArgumentException if config or itemClass is null
+     * @since 2.0.0
+     */
+    public static <T, ID extends EntityId> EnhancedDynamoRepository<T, ID> createDefaultEnhancedRepository(
+        final DynamoDbClientConfig config,
+        final Class<T> itemClass) {
+        validateConfig(config);
+        if (itemClass == null) {
+            throw new IllegalArgumentException("itemClass must not be null");
+        }
+        final String defaultTableName = extractTableName(itemClass);
+        final DynamoRepositoryConfig defaultRepoConfig = DynamoRepositoryConfig.builder().domainType(itemClass).build();
+        final DynamoDbEnhancedClient enhancedClient = DynamoDbEnhancedClient.builder()
+            .dynamoDbClient(createDynamoDbClient(config))
+            .build();
+        
+        return new EnhancedDynamoRepository<T, ID>(
+            createDynamoDbClient(config),
+            enhancedClient,
+            defaultTableName,
+            itemClass,
+            new ReflectionEntityMapper<>(itemClass),
+            defaultRepoConfig
+        );
+    }
+    
+    /**
+     * Extracts the DynamoDB table name from the @Table annotation of the entity class.
+     *
+     * @param itemClass Entity class type
+     * @return Table name if present, otherwise the class simple name
+     */
+    private static <T> String extractTableName(final Class<T> itemClass) {
+        if (itemClass == null) {
+            throw new IllegalArgumentException("itemClass must not be null");
+        }
+        final Table tableAnnotation = itemClass.getAnnotation(Table.class);
+        if (tableAnnotation != null && tableAnnotation.name() != null && !tableAnnotation.name().isEmpty()) {
+            return tableAnnotation.name();
+        }
+        return itemClass.getSimpleName();
+    }
+    
+    
 }

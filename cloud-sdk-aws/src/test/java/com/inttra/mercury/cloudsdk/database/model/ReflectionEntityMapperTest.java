@@ -1,6 +1,7 @@
 package com.inttra.mercury.cloudsdk.database.model;
 
 import com.inttra.mercury.cloudsdk.database.api.EntityMapper;
+import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,7 +41,7 @@ class ReflectionEntityMapperTest {
         @MethodSource("entityAndExpectedMap")
         void shouldMapEntityFieldsCorrectly(TestEntity entity, Map<String, Object> expected) {
             // Arrange
-            EntityMapper<TestEntity> mapper = new ReflectionEntityMapper<>(TestEntity.class);
+            EntityMapper<TestEntity, CompositeKey<String, String>> mapper = new ReflectionEntityMapper<TestEntity, CompositeKey<String, String>>(TestEntity.class, "pk", "sk");
             
             // Act
             Map<String, CloudAttributeValue> map = mapper.toAttributeMap(entity);
@@ -75,7 +76,7 @@ class ReflectionEntityMapperTest {
         @MethodSource("attributeMapAndExpectedEntity")
         void attributeMapToEntityTests(Map<String, CloudAttributeValue> map, TestEntity expected) {
             // Arrange
-            EntityMapper<TestEntity> mapper = new ReflectionEntityMapper<>(TestEntity.class);
+            EntityMapper<TestEntity, CompositeKey<String, String>> mapper = new ReflectionEntityMapper<>(TestEntity.class, "pk", "sk");
             
             // Act
             TestEntity entity = mapper.fromAttributeMap(map);
@@ -121,7 +122,7 @@ class ReflectionEntityMapperTest {
             Map<String, CloudAttributeValue> map = new HashMap<>();
             map.put("id", CloudAttributeValue.ofString("abc"));
             map.put("unknown", CloudAttributeValue.ofString("shouldBeIgnored"));
-            EntityMapper<TestEntity> mapper = new ReflectionEntityMapper<>(TestEntity.class);
+            EntityMapper<TestEntity, CompositeKey<String, String>> mapper = new ReflectionEntityMapper<>(TestEntity.class, "pk", "sk");
             
             // Act
             TestEntity entity = mapper.fromAttributeMap(map);
@@ -139,7 +140,7 @@ class ReflectionEntityMapperTest {
         @MethodSource("keyNames")
         void shouldReturnPartitionAndSortKeyNames(String partitionKey, String sortKey) {
             // Arrange & Act
-            ReflectionEntityMapper<TestEntity> mapper = new ReflectionEntityMapper<>(TestEntity.class, partitionKey, sortKey);
+            ReflectionEntityMapper<TestEntity, CompositeKey<String, String>> mapper = new ReflectionEntityMapper<>(TestEntity.class, partitionKey, sortKey);
             
             // Assert
             assertThat(mapper.getPartitionKeyName()).isEqualTo(partitionKey);

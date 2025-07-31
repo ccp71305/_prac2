@@ -1,5 +1,6 @@
 package com.inttra.mercury.cloudsdk.database.api;
 
+import com.inttra.mercury.cloudsdk.database.api.id.EntityId;
 import com.inttra.mercury.cloudsdk.database.model.CloudAttributeValue;
 
 import java.util.Map;
@@ -14,7 +15,7 @@ import java.util.Map;
  * @param <T> the type of the entity being mapped
  * @since 1.0.0
  */
-public interface EntityMapper<T> {
+public interface EntityMapper<T, ID extends EntityId> {
     /**
      * Converts an entity to a map of attributes.
      *
@@ -41,4 +42,12 @@ public interface EntityMapper<T> {
      * @return the entity reconstructed from the attribute map
      */
     T fromAttributeMap(Map<String, CloudAttributeValue> attributeValueMap);
+    
+    /**
+     * Extracts the ID from the entity.
+     *
+     * @param entity the entity
+     * @return the entity ID
+     */
+    ID extractId(T entity);
 }

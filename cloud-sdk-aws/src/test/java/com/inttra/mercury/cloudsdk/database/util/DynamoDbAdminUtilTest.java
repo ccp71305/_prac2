@@ -50,41 +50,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/*
-Step 3: Parameterized Tests for Variants
-Use @ParameterizedTest and @MethodSource for different scenarios, such as:
-
-    On-demand vs. provisioned tables
-    With/without sort key
-    Different projection types for GSIs
-
-Step 4: Test All Public Methods and Edge Cases
-
-
-    B. addGlobalSecondaryIndexIfNotExists
-    GSI does not exist (should add)
-    GSI already exists (should not add)
-    With and without sort key
-    Different projection types
-    Null/invalid arguments (should throw)
-
-    C. enableTimeToLive
-    TTL already enabled (should not update)
-    TTL not enabled (should update)
-    Null/invalid arguments (should throw)
-    
-    D. enableStreams
-    Stream already enabled with the correct type (should not update)
-    Stream not enabled or wrong type (should update)
-    Null/invalid arguments (should throw)
-    
-Step 5: Use AssertJ for Assertions
-    Use assertThat, assertThatThrownBy, and assertThatCode for clear, expressive assertions.  
-    
-    Step 8: Test Exception Handling
-For each method, test that passing null for required arguments throws IllegalArgumentException with the correct message.  
- */
-
 class DynamoDbAdminUtilTest {
     
     private static final String TABLE_NAME = "TestTable";

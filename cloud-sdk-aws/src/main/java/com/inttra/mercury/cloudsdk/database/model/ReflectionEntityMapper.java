@@ -1,10 +1,12 @@
 package com.inttra.mercury.cloudsdk.database.model;
 
+import com.inttra.mercury.cloudsdk.database.annotation.DynamoDbField;
 import com.inttra.mercury.cloudsdk.database.api.EntityMapper;
+import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
+import com.inttra.mercury.cloudsdk.database.api.id.EntityId;
+import lombok.Getter;
 
 import java.lang.reflect.Field;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -27,7 +29,7 @@ import java.util.Map;
  * @see EntityMapper
  * @since 1.0.0
  */
-public class ReflectionEntityMapper<T> implements EntityMapper<T> {
+public class ReflectionEntityMapper<T, ID extends EntityId> implements EntityMapper<T, ID> {
     
     private final Class<T> type;
     private final String partitionKeyName;
@@ -87,14 +89,16 @@ public class ReflectionEntityMapper<T> implements EntityMapper<T> {
      * @since 1.0.0
      */
     @Override
-    public Map<String, CloudAttributeValue> toAttributeMap(T item) {
+    public Map<String, CloudAttributeValue> toAttributeMap(final T item) {
         Map<String, CloudAttributeValue> map = new HashMap<>();
         for (Field field : type.getDeclaredFields()) {
             field.setAccessible(true);
             try {
                 Object value = field.get(item);
                 if (value != null) {
-                    map.put(field.getName(), CloudAttributeValue.ofObject(value));
+                    final DynamoDbField annotation = field.getAnnotation(DynamoDbField.class);
+                    final String attributeName = annotation != null ? annotation.value() : field.getName();
+                    map.put(attributeName, CloudAttributeValue.ofObject(value));
                 }
             } catch (IllegalAccessException e) {
                 throw new RuntimeException("Failed to access field: " + field.getName(), e);
@@ -113,46 +117,143 @@ public class ReflectionEntityMapper<T> implements EntityMapper<T> {
         return sortKeyName;
     }
     
-    /**
-     * Converts a map of attributes to an instance of type {@code T}.
-     *
-     * <p>This method uses reflection to match the keys in the provided attribute map to fields in the
-     * target class {@code T}. It sets the corresponding field values on a new instance of {@code T}.
-     * Fields in the map that do not exist in the class {@code T} are ignored.
-     *
-     * @param attributeValueMap the map of attributes where the keys are field names and the values
-     *                          are {@link CloudAttributeValue} objects representing the corresponding
-     *                          field values
-     * @return an instance of type {@code T} populated with the values from the attribute map
-     * @throws RuntimeException if an instance of the class {@code T} cannot be created or if an
-     *                          unexpected error occurs during field value assignment
-     */
+    
     @Override
-    public T fromAttributeMap(Map<String, CloudAttributeValue> attributeValueMap) {
+    public T fromAttributeMap(final Map<String, CloudAttributeValue> attributeValueMap) {
         try {
-            T instance = type.getDeclaredConstructor().newInstance();
-            for (Map.Entry<String, CloudAttributeValue> entry : attributeValueMap.entrySet()) {
-                try {
-                    Field field = type.getDeclaredField(entry.getKey());
+            final T instance = type.getDeclaredConstructor().newInstance();
+            for (final Map.Entry<String, CloudAttributeValue> entry : attributeValueMap.entrySet()) {
+                final String attributeName = entry.getKey();
+                Field targetField = null;
+                // Find the field by annotation value or field name
+                for (final Field field : type.getDeclaredFields()) {
                     field.setAccessible(true);
-                    Object value = entry.getValue().getValue();
-                    // Handle Date fields specially
-                    if (field.getType().equals(Date.class) && value instanceof Number) {
-                        // Convert epoch seconds to Date
-                        field.set(instance, new Date(((Number) value).longValue() * 1000));
-                    } else if (field.getType().equals(OffsetDateTime.class) && value instanceof String) {
-                        // Convert ISO-8601 string to OffsetDateTime
-                        field.set(instance, OffsetDateTime.parse((String) value, DateTimeFormatter.ISO_OFFSET_DATE_TIME));
-                    }else {
-                        field.set(instance, value);
+                    final DynamoDbField annotation = field.getAnnotation(DynamoDbField.class);
+                    final String mappedName = (annotation != null) ? annotation.value() : field.getName();
+                    if (mappedName.equals(attributeName)) {
+                        targetField = field;
+                        break;
                     }
-                } catch (NoSuchFieldException ignored) {
-                    // Ignore unknown fields
                 }
+                if (targetField != null) {
+                    final Object value = entry.getValue().getValue();
+                    // Handle Date fields specially
+                    if (targetField.getType().equals(Date.class) && value instanceof Number) {
+                        // Convert epoch seconds to Date
+                        targetField.set(instance, new Date(((Number) value).longValue() * 1000));
+                    } else if (targetField.getType().equals(java.time.OffsetDateTime.class) && value instanceof String) {
+                        // Convert ISO-8601 string to OffsetDateTime
+                        targetField.set(instance, java.time.OffsetDateTime.parse((String) value, java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+                    } else {
+                        targetField.set(instance, value);
+                    }
+                }
+                // else: ignore unknown attributes
             }
             return instance;
         } catch (Exception e) {
             throw new RuntimeException("Failed to instantiate " + type.getName(), e);
+        }
+    }
+    
+    /**
+     * Extracts the ID from the entity using reflection.
+     * Supports both partition-only and composite keys.
+     *
+     * @param entity the entity
+     * @return the entity ID
+     */
+    @Override
+    public ID extractId(T entity) {
+        if (entity == null) {
+            throw new IllegalArgumentException("entity must not be null");
+        }
+        try {
+            final Class<?> clazz = entity.getClass();
+            final Field partitionField = clazz.getDeclaredField(partitionKeyName);
+            partitionField.setAccessible(true);
+            final Object partitionValue = partitionField.get(entity);
+            
+            if (partitionValue == null) {
+                throw new IllegalArgumentException("Partition key value must not be null");
+            }
+            
+            if (sortKeyName != null) {
+                final Field sortField = clazz.getDeclaredField(sortKeyName);
+                sortField.setAccessible(true);
+                final Object sortValue = sortField.get(entity);
+                
+                if (sortValue == null) {
+                    throw new IllegalArgumentException("Sort key value must not be null");
+                }
+                
+                @SuppressWarnings("unchecked")
+                final ID id = (ID) new DefaultCompositeKey<>(partitionValue, sortValue);
+                return id;
+            } else {
+                //noinspection unchecked
+                return (ID) new DefaultPartitionKey<>(partitionValue);                
+            }
+        } catch (NoSuchFieldException | IllegalAccessException e) {
+            throw new RuntimeException("Failed to extract ID from entity", e);
+        }
+    }
+    
+    /**
+     * Default implementation of partition-only EntityId for reflection-based extraction.
+     */
+    @Getter
+    public static final class DefaultPartitionKey<P> implements EntityId {
+        private final P partitionKey;
+        
+        public DefaultPartitionKey(P partitionKey) {
+            this.partitionKey = partitionKey;
+        }
+        
+        @Override
+        public boolean isValid() {
+            return partitionKey != null;
+        }
+        
+        @Override
+        public String toString() {
+            return partitionKey != null ? partitionKey.toString() : "";
+        }
+    }
+    
+    /**
+     * Default implementation of CompositeKey for reflection-based extraction.
+     *
+     * @param <P> Type of the partition key
+     * @param <S> Type of the sort key
+     */
+    public static final class DefaultCompositeKey<P, S> implements CompositeKey<P, S> {
+        private final P partitionKey;
+        private final S sortKey;
+        
+        public DefaultCompositeKey(P partitionKey, S sortKey) {
+            this.partitionKey = partitionKey;
+            this.sortKey = sortKey;
+        }
+        
+        @Override
+        public P getPartitionKey() {
+            return partitionKey;
+        }
+        
+        @Override
+        public S getSortKey() {
+            return sortKey;
+        }
+        
+        @Override
+        public boolean isValid() {
+            return partitionKey != null && sortKey != null;
+        }
+        
+        @Override
+        public String toString() {
+            return String.valueOf(partitionKey) + "#" + String.valueOf(sortKey);
         }
     }
 }

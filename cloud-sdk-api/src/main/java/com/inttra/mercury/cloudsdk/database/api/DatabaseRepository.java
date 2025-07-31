@@ -1,5 +1,7 @@
 package com.inttra.mercury.cloudsdk.database.api;
 
+import com.inttra.mercury.cloudsdk.database.api.id.EntityId;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -10,19 +12,35 @@ import java.util.Optional;
  *
  * @param <T> The type of entity this repository manages
  */
-public interface DatabaseRepository<T> {
-    // Basic CRUD operations
-    void save(T item);
-    Optional<T> findById(String partitionKey, String sortKey);
-    Optional<T> findById(String partitionKey);
-    List<T> findAll();
-    void delete(T item);
-    void deleteById(String partitionKey, String sortKey);
+public interface DatabaseRepository<T, ID extends EntityId> {
     
-    // Batch operations
-    List<T> batchSave(List<T> items, boolean ignoreDuplicates, boolean retry);
-    List<T> batchGetByIds(List<String> partitionKeys, List<String> sortKeys);
+    
+    Optional<T> findById(ID id);
+    
+    
+    List<T> findAll(Iterable<ID> ids);
+    
+    <S extends T> S save(S item);
+    
+    <S extends T> S saveIfNotExist(S entity);
+    
+    <S extends T> List<S> save(Iterable<S> entities);
+    
+    boolean exists(ID id);
+        
+    List<T> findAll();
+    
+    long count();
+    
+    void deleteById(ID id);
+    
+    void delete(T item);
+    
     void batchDelete(List<T> items);
+    
+    List<T> batchSave(List<T> items, boolean ignoreDuplicates, boolean retry);
+    
+    List<T> batchGetByIds(List<ID> ids);
     
     // Query operations
     List<T> query(QuerySpec querySpec);

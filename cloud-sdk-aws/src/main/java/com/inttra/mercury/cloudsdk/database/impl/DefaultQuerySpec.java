@@ -22,9 +22,12 @@ public final class DefaultQuerySpec implements QuerySpec {
     private final String sortKeyCondition;
     private final CloudAttributeValue sortKeyValue;
     private final Map<String, String> filterExpressions;
+    private final String filterExpression;
     private final Map<String, CloudAttributeValue> expressionAttributeValues;
     private final Integer limit;
     private final boolean scanForward;
+    private final boolean consistentRead;
+    private final String queryExpression;
     
     private DefaultQuerySpec(Builder builder) {
         if (builder.tableName == null) {
@@ -44,9 +47,12 @@ public final class DefaultQuerySpec implements QuerySpec {
         this.sortKeyCondition = builder.sortKeyCondition;
         this.sortKeyValue = builder.sortKeyValue;
         this.filterExpressions = builder.filterExpressions != null ? builder.filterExpressions : Collections.emptyMap();
+        this.filterExpression = builder.filterExpression;
         this.expressionAttributeValues = builder.expressionAttributeValues != null ? builder.expressionAttributeValues : Collections.emptyMap();
         this.limit = builder.limit;
         this.scanForward = builder.scanForward;
+        this.consistentRead = builder.consistentRead;
+        this.queryExpression = builder.queryExpression;
     }
     
     @Override public String getTableName() { return tableName; }
@@ -57,9 +63,14 @@ public final class DefaultQuerySpec implements QuerySpec {
     @Override public String getSortKeyCondition() { return sortKeyCondition; }
     @Override public CloudAttributeValue getSortKeyValue() { return sortKeyValue; }
     @Override public Map<String, String> getFilterExpressions() { return filterExpressions; }
+    @Override public String getFilterExpression() { return filterExpression;
+    }
+    
     @Override public Map<String, CloudAttributeValue> getExpressionAttributeValues() { return expressionAttributeValues; }
     @Override public Integer getLimit() { return limit; }
     @Override public boolean isScanForward() { return scanForward; }
+    @Override public boolean isConsistentRead() { return consistentRead; }
+    @Override public String getQueryExpression() { return queryExpression; }    
     
     public AttributeValue getPartitionKeyAttributeValue() {
         return CloudAttributeValueConverter.toAws(getPartitionKeyValue());
@@ -94,9 +105,12 @@ public final class DefaultQuerySpec implements QuerySpec {
         private String sortKeyCondition;
         private CloudAttributeValue sortKeyValue;
         private Map<String, String> filterExpressions;
+        private String filterExpression;
         private Map<String, CloudAttributeValue> expressionAttributeValues;
         private Integer limit;
         private boolean scanForward = true;
+        private boolean consistentRead = false;
+        private String queryExpression;
         
         public Builder tableName(String tableName) {
             this.tableName = tableName;
@@ -130,6 +144,10 @@ public final class DefaultQuerySpec implements QuerySpec {
             this.filterExpressions = filterExpressions;
             return this;
         }
+        public Builder filterExpression(String filterExpression) {
+            this.filterExpression = filterExpression;
+            return this;
+        }   
         public Builder expressionAttributeValues(Map<String, CloudAttributeValue> expressionAttributeValues) {
             this.expressionAttributeValues = expressionAttributeValues;
             return this;
@@ -140,6 +158,14 @@ public final class DefaultQuerySpec implements QuerySpec {
         }
         public Builder scanForward(boolean scanForward) {
             this.scanForward = scanForward;
+            return this;
+        }
+        public Builder consistentRead(boolean consistentRead) {
+            this.consistentRead = consistentRead;
+            return this;
+        }
+        public Builder queryExpression(String queryExpression) {
+            this.queryExpression = queryExpression;
             return this;
         }
         public DefaultQuerySpec build() {

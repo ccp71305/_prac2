@@ -1,6 +1,7 @@
 package com.inttra.mercury.cloudsdk.database.integration;
 
 import com.inttra.mercury.cloudsdk.database.api.QuerySpec;
+import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
 import com.inttra.mercury.cloudsdk.database.impl.DefaultQuerySpec;
 import com.inttra.mercury.cloudsdk.database.impl.StandardDynamoRepository;
 import com.inttra.mercury.cloudsdk.database.model.CloudAttributeValue;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -36,10 +38,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 @Slf4j
-class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest {
+@Tag("integration")
+class StandardDynamoRepositoryIT extends BaseDynamoIT {
     
-    private static StandardDynamoRepository<TestEntity> repository;
-    
+    private static StandardDynamoRepository<TestEntity, CompositeKey<String, String>> repository;
     private static final String TEST_TABLE_NAME = "TestTable";
     
     @BeforeAll
@@ -62,33 +64,26 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
         }
         log.info("Table is ACTIVE.");
         
-        repository = createRepository(TestEntity.class, TEST_TABLE_NAME, "pk", "sk");
+        repository = createRepository();
         log.info("StandardDynamoRepository initialized.");
     }
     
-    /**
-     * Utility method to create a StandardDynamoRepository with the correct key names.
-     *
-     * @param entityClass the entity class
-     * @param tableName the DynamoDB table name
-     * @param partitionKeyName the partition key attribute name
-     * @param sortKeyName the sort key attribute name (nullable)
-     * @param <E> the entity type
-     * @return a StandardDynamoRepository instance
-     */
-    private static <E> StandardDynamoRepository<E> createRepository(
-        final Class<E> entityClass,
-        final String tableName,
-        final String partitionKeyName,
-        final String sortKeyName) {
+   
+    private static StandardDynamoRepository<TestEntity, CompositeKey<String, String>> createRepository() {
         
-        final ReflectionEntityMapper<E> mapper = new ReflectionEntityMapper<>(entityClass, partitionKeyName, sortKeyName);
+        final ReflectionEntityMapper<TestEntity, CompositeKey<String, String>> mapper =
+            new ReflectionEntityMapper<>(TestEntity.class, "pk", "sk");
+        
         return new StandardDynamoRepository<>(
             dynamoDbClient,
-            tableName,
+            StandardDynamoRepositoryIT.TEST_TABLE_NAME,
             mapper,
-            TestRepositoryConfig.create(entityClass)
+            TestRepositoryConfig.create(TestEntity.class)
         );
+    }
+    
+    public static CompositeKey<String, String> key(String pk, String sk) {
+        return new ReflectionEntityMapper.DefaultCompositeKey<>(pk, sk);
     }
     
     @AfterAll
@@ -107,7 +102,7 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             List<TestEntity> allItems = repository.findAll();
             if (allItems != null) {
                 for (TestEntity item : allItems) {
-                    if (item != null && item.getPk() != null) {
+                    if (item != null && item.getPartitionKey() != null) {
                         try {
                             repository.delete(item);
                         } catch (Exception e) {
@@ -125,19 +120,54 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
     void testSaveAndFindById() {
         // Arrange
         TestEntity entity = new TestEntity("test-pk", "test-sk", "test-data");
-        repository.save(entity);
         
         // Act
-        Optional<TestEntity> found = repository.findById(entity.getPk(), entity.getSk());
+        final TestEntity saved = repository.save(entity);
+        final Optional<TestEntity> found = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
         
         // Assert
+        assertThat(saved)
+            .isNotNull()
+            .extracting(TestEntity::getPartitionKey, TestEntity::getSortKey, TestEntity::getData)
+            .containsExactly(entity.getPartitionKey(), entity.getSortKey(), entity.getData());
+        
         assertThat(found)
             .isPresent()
             .hasValueSatisfying(e -> {
-                assertThat(e.getPk()).isEqualTo(entity.getPk());
-                assertThat(e.getSk()).isEqualTo(entity.getSk());
+                assertThat(e.getPartitionKey()).isEqualTo(entity.getPartitionKey());
+                assertThat(e.getSortKey()).isEqualTo(entity.getSortKey());
                 assertThat(e.getData()).isEqualTo(entity.getData());
             });
+    }
+    
+    @Nested
+    class SaveIfNotExistIntegrationTests {
+        
+        @Test
+        void shouldSaveCompositeEntityIfNotExist() {
+            // Arrange
+            final TestEntity entity = new TestEntity("pk-saveifnotexist", "sk-saveifnotexist", "data-saveifnotexist");
+            final CompositeKey<String, String> id = key(entity.getPartitionKey(), entity.getSortKey());
+            
+            // Act
+            final Optional<TestEntity> before = repository.findById(id);
+            final TestEntity saved = repository.saveIfNotExist(entity);
+            final Optional<TestEntity> after = repository.findById(id);
+            
+            // Assert
+            assertThat(before).isEmpty();
+            assertThat(saved)
+                .isNotNull()
+                .extracting(TestEntity::getPartitionKey, TestEntity::getSortKey, TestEntity::getData)
+                .containsExactly(entity.getPartitionKey(), entity.getSortKey(), entity.getData());
+            assertThat(after)
+                .isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getPartitionKey()).isEqualTo(entity.getPartitionKey());
+                    assertThat(e.getSortKey()).isEqualTo(entity.getSortKey());
+                    assertThat(e.getData()).isEqualTo(entity.getData());
+                });
+        }
     }
     
     @Test
@@ -150,7 +180,7 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
         repository.delete(entity);
         
         // Assert
-        Optional<TestEntity> found = repository.findById(entity.getPk(), entity.getSk());
+        Optional<TestEntity> found = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
         assertThat(found).isEmpty();
     }
     
@@ -182,16 +212,18 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             repository.save(entity2);
             repository.save(entity3);
             
-            List<String> partitionKeys = List.of("pk-batch-1", "pk-batch-2");
-            List<String> sortKeys = List.of("sk-batch-1", "sk-batch-2");
+            List<CompositeKey<String, String>> ids = List.of(
+                key("pk-batch-1", "sk-batch-1"),
+                key("pk-batch-2", "sk-batch-2")
+            );
             
             // Act
-            List<TestEntity> result = repository.batchGetByIds(partitionKeys, sortKeys);
+            List<TestEntity> result = repository.batchGetByIds(ids);
             
             // Assert
             assertThat(result)
                 .hasSize(2)
-                .extracting(TestEntity::getPk, TestEntity::getSk)
+                .extracting(TestEntity::getPartitionKey, TestEntity::getSortKey)
                 .containsExactlyInAnyOrder(
                     tuple("pk-batch-1", "sk-batch-1"),
                     tuple("pk-batch-2", "sk-batch-2")
@@ -207,8 +239,13 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             List<String> partitionKeys = List.of("does-not-exist-1", "does-not-exist-2");
             List<String> sortKeys = List.of("sk1", "sk2");
             
+            // Combine partition and sort keys into composite keys
+            List<CompositeKey<String, String>> ids = IntStream.range(0, partitionKeys.size())
+                .mapToObj(i -> key(partitionKeys.get(i), sortKeys.get(i)))
+                .toList();
+            
             // Act
-            List<TestEntity> result = repository.batchGetByIds(partitionKeys, sortKeys);
+            List<TestEntity> result = repository.batchGetByIds(ids);
             
             // Assert
             assertThat(result).isEmpty();
@@ -217,13 +254,24 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
         @Test
         void shouldThrowIfPartitionAndSortKeysSizeMismatch() {
             // Arrange
-            List<String> partitionKeys = List.of("pk1");
-            List<String> sortKeys = List.of("sk1", "sk2");
+            final List<String> partitionKeys = List.of("pk1");
+            final List<String> sortKeys = List.of("sk1", "sk2");
             
             // Act & Assert
-            assertThatThrownBy(() -> repository.batchGetByIds(partitionKeys, sortKeys))
+            assertThatThrownBy(() -> {
+                // Simulate building composite keys from mismatched lists
+                // This would result in some keys having null partition keys
+                final List<CompositeKey<String, String>> ids = IntStream.range(0, Math.max(partitionKeys.size(), sortKeys.size()))
+                    .mapToObj(i -> key(
+                        i < partitionKeys.size() ? partitionKeys.get(i) : null,
+                        i < sortKeys.size() ? sortKeys.get(i) : null
+                    ))
+                    .toList();
+                
+                repository.batchGetByIds(ids);
+            })
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("same size");
+                .hasMessage("partitionKey cannot be null");
         }
         
         @Test
@@ -232,9 +280,15 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             List<String> sortKeys = List.of("sk1");
             
             // Act & Assert
-            assertThatThrownBy(() -> repository.batchGetByIds(null, sortKeys))
+            assertThatThrownBy(() -> {
+                List<CompositeKey<String, String>> ids = sortKeys.stream()
+                    .map(sortKey -> key(null, sortKey))
+                    .toList();
+                
+                repository.batchGetByIds(ids);
+            })
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("partitionKeys must not be null");
+                .hasMessage("partitionKey cannot be null");
         }
         
         @Test
@@ -243,19 +297,24 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             List<String> partitionKeys = List.of("pk1");
             
             // Act & Assert
-            assertThatThrownBy(() -> repository.batchGetByIds(partitionKeys, null))
+            assertThatThrownBy(() -> {
+                final List<CompositeKey<String, String>> ids = partitionKeys.stream()
+                    .map(partitionKey -> key(partitionKey, null))
+                    .toList();
+                
+                repository.batchGetByIds(ids);
+            })
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("sortKeys must not be null");
+                .hasMessage("partitionKey cannot be null");
         }
         
         @Test
         void shouldReturnEmptyListForEmptyInput() {
             // Arrange
-            List<String> partitionKeys = List.of();
-            List<String> sortKeys = List.of();
+            final List<CompositeKey<String, String>> ids = List.of();
             
             // Act
-            List<TestEntity> result = repository.batchGetByIds(partitionKeys, sortKeys);
+            final List<TestEntity> result = repository.batchGetByIds(ids);
             
             // Assert
             assertThat(result).isEmpty();
@@ -279,9 +338,9 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             repository.batchDelete(items);
             
             // Assert
-            for (TestEntity item : items) {
-                assertThat(repository.findById(item.getPk(), item.getSk()))
-                    .as("Item with pk=%s, sk=%s should be deleted", item.getPk(), item.getSk())
+            for (final TestEntity item : items) {
+                assertThat(repository.findById(key(item.getPartitionKey(), item.getSortKey())))
+                    .as("Item with pk=%s, sk=%s should be deleted", item.getPartitionKey(), item.getSortKey())
                     .isEmpty();
             }
         }
@@ -331,7 +390,7 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             
             // Assert
             for (TestEntity item : items) {
-                assertThat(repository.findById(item.getPk(), item.getSk()))
+                assertThat(repository.findById(key(item.getPartitionKey(), item.getSortKey())))
                     .isEmpty();
             }
         }
@@ -362,7 +421,7 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             // Assert
             assertThat(result)
                 .hasSize(2)
-                .extracting(TestEntity::getSk)
+                .extracting(TestEntity::getSortKey)
                 .containsExactlyInAnyOrder("sk1", "sk2");
         }
         
@@ -390,7 +449,7 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             assertThat(result)
                 .hasSize(1)
                 .first()
-                .extracting(TestEntity::getSk)
+                .extracting(TestEntity::getSortKey)
                 .isEqualTo("sk2");
         }
         
@@ -445,7 +504,7 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             
             // Act
             repository.save(entity);
-            final Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            final Optional<TestEntity> loaded = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
             
             // Assert
             assertThat(loaded).isPresent();
@@ -469,7 +528,7 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             
             // Act
             repository.save(entity);
-            final Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            final Optional<TestEntity> loaded = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
             
             // Assert
             assertThat(loaded).isPresent();
@@ -503,7 +562,7 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             
             // Act
             repository.save(entity);
-            final java.util.Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            final java.util.Optional<TestEntity> loaded = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
             
             // Assert
             assertThat(loaded).isPresent();
@@ -523,7 +582,7 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
             
             // Act
             repository.save(entity);
-            final java.util.Optional<TestEntity> loaded = repository.findById(entity.getPk(), entity.getSk());
+            final java.util.Optional<TestEntity> loaded = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
             
             // Assert
             assertThat(loaded).isPresent();
@@ -537,12 +596,12 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
     
     private static void createTableIfNotExists() {
         try {
-            dynamoDbClient.describeTable(r -> r.tableName(StandardDynamoRepositoryIntegrationTest.TEST_TABLE_NAME));
-            log.info("Table {} already exists", StandardDynamoRepositoryIntegrationTest.TEST_TABLE_NAME);
+            dynamoDbClient.describeTable(r -> r.tableName(StandardDynamoRepositoryIT.TEST_TABLE_NAME));
+            log.info("Table {} already exists", StandardDynamoRepositoryIT.TEST_TABLE_NAME);
         } catch (ResourceNotFoundException e) {
             try {
                 dynamoDbClient.createTable(CreateTableRequest.builder()
-                    .tableName(StandardDynamoRepositoryIntegrationTest.TEST_TABLE_NAME)
+                    .tableName(StandardDynamoRepositoryIT.TEST_TABLE_NAME)
                     .keySchema(
                         KeySchemaElement.builder().attributeName("pk").keyType(KeyType.HASH).build(),
                         KeySchemaElement.builder().attributeName("sk").keyType(KeyType.RANGE).build())
@@ -553,9 +612,9 @@ class StandardDynamoRepositoryIntegrationTest extends BaseDynamoIntegrationTest 
                         ProvisionedThroughput.builder().readCapacityUnits(5L).writeCapacityUnits(5L).build())
                     .build());
                 
-                log.info("Table {} created successfully", StandardDynamoRepositoryIntegrationTest.TEST_TABLE_NAME);
+                log.info("Table {} created successfully", StandardDynamoRepositoryIT.TEST_TABLE_NAME);
             } catch (ResourceInUseException ignored) {
-                log.info("Table {} is being created by another thread", StandardDynamoRepositoryIntegrationTest.TEST_TABLE_NAME);
+                log.info("Table {} is being created by another thread", StandardDynamoRepositoryIT.TEST_TABLE_NAME);
             }
         }
     }

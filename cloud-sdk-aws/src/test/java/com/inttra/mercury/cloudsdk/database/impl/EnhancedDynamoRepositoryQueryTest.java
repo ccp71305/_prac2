@@ -1,9 +1,11 @@
 package com.inttra.mercury.cloudsdk.database.impl;
 
 import com.inttra.mercury.cloudsdk.database.api.QuerySpec;
+import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
 import com.inttra.mercury.cloudsdk.database.config.DynamoRepositoryConfig;
 import com.inttra.mercury.cloudsdk.database.integration.TestEntity;
 import com.inttra.mercury.cloudsdk.database.model.CloudAttributeValue;
+import com.inttra.mercury.cloudsdk.database.model.ReflectionEntityMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,7 @@ import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.PageIterable;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 
 import java.util.List;
 import java.util.Map;
@@ -42,7 +45,7 @@ class EnhancedDynamoRepositoryQueryTest {
     private DynamoRepositoryConfig config;
     
     
-    private EnhancedDynamoRepository<TestEntity> repository;
+    private EnhancedDynamoRepository<TestEntity, CompositeKey<String, String>> repository;
     
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -54,7 +57,16 @@ class EnhancedDynamoRepositoryQueryTest {
         config = DynamoRepositoryConfig.<TestEntity>builder()
             .domainType(TestEntity.class)
             .build();
-        repository = new EnhancedDynamoRepository<>(enhancedClient, "TestTable", TestEntity.class, config);
+        
+        repository = new EnhancedDynamoRepository<TestEntity, CompositeKey<String, String>>(
+            mock(DynamoDbClient.class),
+            enhancedClient,
+            "TestTable",
+            TestEntity.class,
+            new ReflectionEntityMapper<>(TestEntity.class, "pk", "sk"),
+            config
+        );
+        
         var tableField = EnhancedDynamoRepository.class.getDeclaredField("table");
         tableField.setAccessible(true);
         tableField.set(repository, table);
@@ -149,7 +161,7 @@ class EnhancedDynamoRepositoryQueryTest {
             List<TestEntity> result = repository.query(querySpec);
             
             // Assert
-            assertThat(result).extracting(TestEntity::getPk).contains("pk1");
+            assertThat(result).extracting(TestEntity::getPartitionKey).contains("pk1");
         }
         
         @Test

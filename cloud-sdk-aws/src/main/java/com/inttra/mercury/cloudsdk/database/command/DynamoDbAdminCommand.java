@@ -1,5 +1,6 @@
 package com.inttra.mercury.cloudsdk.database.command;
 
+import com.inttra.mercury.cloudsdk.database.config.DynamoDbClientConfig;
 import com.inttra.mercury.cloudsdk.database.util.DynamoDbAdminUtil;
 import com.inttra.mercury.cloudsdk.database.util.EntityTableMetadata;
 import io.dropwizard.core.Configuration;
@@ -22,6 +23,7 @@ public final class DynamoDbAdminCommand<T extends Configuration>
     extends ConfiguredCommand<T> {
     
     private final List<Class<?>> entityClasses;
+    private final DynamoDbClientConfig clientConfig;
     
     /**
      * Constructs a new DynamoDbAdminCommand.
@@ -29,12 +31,16 @@ public final class DynamoDbAdminCommand<T extends Configuration>
      * @param entityClasses List of entity/domain classes annotated with DynamoDB metadata
      * @since 1.0
      */
-    public DynamoDbAdminCommand(final List<Class<?>> entityClasses) {
+    public DynamoDbAdminCommand(final List<Class<?>> entityClasses, final DynamoDbClientConfig clientConfig) {
         super("dynamodb-admin", "Manage DynamoDB tables and indexes from entity/domain classes.");
         if (entityClasses == null) {
             throw new IllegalArgumentException("entityClasses must not be null");
         }
+        if (clientConfig == null) {
+            throw new IllegalArgumentException("clientConfig must not be null");
+        }
         this.entityClasses = entityClasses;
+        this.clientConfig = clientConfig;
     }
     
     @Override

@@ -4,7 +4,7 @@ import lombok.Builder;
 import lombok.Value;
 
 /**
- * By default Scan API should be disabled and enable explicitly in DAO. This helps easy identify which
+ * By default, Scan API should be disabled and enable explicitly in DAO. This helps easy identify which
  * DAO using Scan API which is a very expensive call.
  */
 @Builder

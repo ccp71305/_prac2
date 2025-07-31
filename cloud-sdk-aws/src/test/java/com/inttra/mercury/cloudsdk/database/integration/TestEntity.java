@@ -1,10 +1,13 @@
 package com.inttra.mercury.cloudsdk.database.integration;
 
+import com.inttra.mercury.cloudsdk.database.annotation.DynamoDbField;
 import com.inttra.mercury.cloudsdk.database.annotation.Table;
+import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
 import com.inttra.mercury.cloudsdk.database.converter.DateEpochSecondAttributeConverter;
 import com.inttra.mercury.cloudsdk.database.converter.OffsetDateTimeTypeConverter;
 import lombok.Getter;
 import lombok.Setter;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbAttribute;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbConvertedBy;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
@@ -15,23 +18,60 @@ import java.util.Date;
 
 @Setter
 @DynamoDbBean
-@Table(name = "Orders", readCapacity = 10, writeCapacity = 20)
-public class TestEntity {
+@Table(name = "TestTable", readCapacity = 10, writeCapacity = 20)
+public class TestEntity implements CompositeKey<String, String> {
     
     private String pk;
     private String sk;
-    @Getter
-    private String data;
-
     private Date createdAt;
     private OffsetDateTime offsetDateTime;
     
+    @DynamoDbField("gsi_pk")
+    private String gsiPk;
+    @DynamoDbField("gsi_sk")
+    private String gsiSk;
+    @Getter
+    private String data;
+    
+    
+    @Override
     @DynamoDbPartitionKey
-    public String getPk() {
+    @DynamoDbAttribute("pk")
+    public String getPartitionKey() {
         if (pk == null) {
             throw new IllegalStateException("Partition key cannot be null");
         }
         return pk;
+    }
+    
+    @Override
+    @DynamoDbSortKey
+    @DynamoDbAttribute("sk")
+    public String getSortKey() {
+        return sk;
+    }
+    
+    public void setPartitionKey(String pk) {
+        this.pk = pk;
+    }
+    
+    public void setSortKey(String sk) {
+        this.sk = sk;
+    }
+    
+    @DynamoDbAttribute("gsi_pk")
+    public String getGsiPk() {
+        return gsiPk;
+    }
+    
+    @DynamoDbAttribute("gsi_sk")
+    public String getGsiSk() {
+        return gsiSk;
+    }
+    
+    @Override
+    public boolean isValid() {
+        return pk != null && !pk.isEmpty();
     }
     
     // Add the converter annotation to the getter method
@@ -44,10 +84,7 @@ public class TestEntity {
     public OffsetDateTime getOffsetDateTime() {
         return offsetDateTime;
     }
-    
-    @DynamoDbSortKey
-    public String getSk() { return sk; }
-    
+   
     public TestEntity() {
         this(null, null, null, null, null);
     }
@@ -91,6 +128,8 @@ public class TestEntity {
             "pk='" + pk + '\'' +
             ", sk='" + sk + '\'' +
             ", data='" + data + '\'' +
+            ", gsiPk='" + gsiPk + '\'' +
+            ", gsiSk='" + gsiSk + '\'' +
             ", createdAt=" + createdAt +
             ", offsetDateTime=" + offsetDateTime +
             '}';

@@ -1,10 +1,14 @@
 package com.inttra.mercury.cloudsdk.database.impl;
 
 import com.inttra.mercury.cloudsdk.database.api.DatabaseRepository;
+import com.inttra.mercury.cloudsdk.database.api.EntityMapper;
 import com.inttra.mercury.cloudsdk.database.api.QuerySpec;
+import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
+import com.inttra.mercury.cloudsdk.database.api.id.EntityId;
 import com.inttra.mercury.cloudsdk.database.config.DynamoRepositoryConfig;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
@@ -19,104 +23,244 @@ import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.ReadBatch;
 import software.amazon.awssdk.enhanced.dynamodb.model.ScanEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.WriteBatch;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
+import java.lang.reflect.InvocationTargetException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 import static java.lang.Thread.sleep;
 
-/**
- * A generic repository implementation for DynamoDB using the enhanced client.
- * This class provides CRUD operations and query capabilities for DynamoDB tables
- * using the DynamoDbEnhancedClient.
- *
- * @param <T> The type of the entity being stored in DynamoDB. Must be a class
- *           annotated with appropriate DynamoDB annotations.
- *
- * @see DynamoDbEnhancedClient
- * @see DatabaseRepository
- */
+
 @Slf4j
-public class EnhancedDynamoRepository<T> implements DatabaseRepository<T> {
+public class EnhancedDynamoRepository<T, ID extends EntityId> implements DatabaseRepository<T, ID> {
+    final DynamoDbClient dynamoDbClient;
     private final DynamoDbEnhancedClient enhancedClient;
     private final DynamoDbTable<T> table;
     private final Class<T> itemClass;
     private final DynamoRepositoryConfig repositoryConfig;
+    private final EntityMapper<T, ID> entityMapper;
     
-    public EnhancedDynamoRepository(DynamoDbEnhancedClient enhancedClient, String tableName, 
-                                    Class<T> itemClass, DynamoRepositoryConfig repositoryConfig) {
-        if (enhancedClient == null || tableName == null || itemClass == null || repositoryConfig == null ) {
-            throw new IllegalArgumentException("Arguments cannot be null");
+    
+    public EnhancedDynamoRepository(DynamoDbClient dynamoDbClient, DynamoDbEnhancedClient enhancedClient, String tableName, 
+                                    Class<T> itemClass,
+                                    EntityMapper<T, ID> entityMapper,
+                                    DynamoRepositoryConfig repositoryConfig) {
+        if (enhancedClient == null) {
+            throw new IllegalArgumentException("enhancedClient must not be null");
         }
+        if (tableName == null || tableName.isEmpty()) {
+            throw new IllegalArgumentException("tableName must not be null or empty");
+        }
+        if (itemClass == null) {
+            throw new IllegalArgumentException("itemClass must not be null");
+        }
+        if (repositoryConfig == null) {
+            throw new IllegalArgumentException("repositoryConfig must not be null");
+        }
+        if (entityMapper == null) {
+            throw new IllegalArgumentException("entityMapper must not be null");
+        }
+        if (dynamoDbClient == null) {
+            throw new IllegalArgumentException("dynamoDbClient must not be null");
+        }
+        this.dynamoDbClient = dynamoDbClient;
         this.enhancedClient = enhancedClient;
         this.itemClass = itemClass;
         this.table = enhancedClient.table(tableName, TableSchema.fromBean(itemClass));
         this.repositoryConfig = repositoryConfig;
+        this.entityMapper = entityMapper;
     }
     
-    /**
-     * Saves the given item to DynamoDB. If the item already exists, it will be
-     * overwritten.
-     *
-     * @param item the item to save; must not be {@code null}
-     * @throws IllegalArgumentException if {@code item} is null
-     * @since 1.0.0
-     */
     @Override
-    public void save(T item) {
+    public Optional<T> findById(final ID id) {
+        if (id == null) {
+            throw new IllegalArgumentException("partitionKey cannot be null");
+        }
+        if (!id.isValid()) {
+            throw new IllegalArgumentException("partition key is not valid");
+        }
+        final Map<String, AttributeValue> keyMap = buildKeyMap(id);
+        final Key key = convertToEnhancedKey(keyMap);
+        return Optional.ofNullable(table.getItem(key));
+    }
+    
+    @Override
+    public List<T> findAll(Iterable<ID> ids) {
+        if (ids == null) {
+            throw new IllegalArgumentException("ids must not be null");
+        }
+        final List<Key> keys = StreamSupport.stream(ids.spliterator(), false)
+            .filter(Objects::nonNull)
+            .map(id -> convertToEnhancedKey(buildKeyMap(id)))
+            .collect(Collectors.toList());
+        return batchGetByKeys(keys);
+    }
+    
+    private List<T> batchGetByKeys(final List<Key> keys) {
+        if (keys.isEmpty()) {
+            return Collections.emptyList();
+        }
+        final ReadBatch.Builder<T> readBatchBuilder = ReadBatch.builder(itemClass)
+            .mappedTableResource(table);
+        
+        keys.forEach(readBatchBuilder::addGetItem);
+        
+        final BatchGetItemEnhancedRequest batchRequest = BatchGetItemEnhancedRequest.builder()
+            .readBatches(readBatchBuilder.build())
+            .build();
+        return enhancedClient.batchGetItem(batchRequest)
+            .resultsForTable(table)
+            .stream()
+            .collect(Collectors.toList());
+    }
+    
+    private Map<String, AttributeValue> buildKeyMap(final EntityId id) {
+        // Same implementation as in StandardDynamoRepository
+        final Map<String, AttributeValue> keyMap = new HashMap<>();
+        final String partitionKeyName = entityMapper.getPartitionKeyName();
+        if (partitionKeyName == null) {
+            throw new IllegalStateException("Partition key name cannot be null. Check your EntityMapper configuration.");
+        }
+        
+        Object partitionKeyValue;
+        Object sortKeyValue = null;
+        
+        if (id instanceof CompositeKey<?, ?> compositeKey) {
+            partitionKeyValue = compositeKey.getPartitionKey();
+            sortKeyValue = compositeKey.getSortKey();
+            
+            final String sortKeyName = entityMapper.getSortKeyName();
+            if (sortKeyName == null) {
+                throw new IllegalStateException("Sort key name cannot be null for composite key.");
+            }
+            
+            keyMap.put(partitionKeyName, toAttributeValue(partitionKeyValue));
+            keyMap.put(sortKeyName, toAttributeValue(sortKeyValue));
+        } else {
+            partitionKeyValue = extractPartitionKeyValue(id);
+            keyMap.put(partitionKeyName, toAttributeValue(partitionKeyValue));
+        }
+        return keyMap;
+    }
+    
+    private static AttributeValue toAttributeValue(final Object value) {
+        if (value == null) {
+            throw new IllegalArgumentException("partitionKeys must not be null");
+        }
+        if (value instanceof String) {
+            return AttributeValue.builder().s((String) value).build();
+        }
+        if (value instanceof Number) {
+            return AttributeValue.builder().n(value.toString()).build();
+        }
+        if (value instanceof ByteBuffer) {
+            return AttributeValue.builder().b(SdkBytes.fromByteBuffer((ByteBuffer) value)).build();
+        }
+        return AttributeValue.builder().s(value.toString()).build();
+    }
+    
+    private Object extractPartitionKeyValue(final EntityId id) {
+        if (id == null) {
+            throw new IllegalArgumentException("Entity ID cannot be null");
+        }
+        try {
+            final var method = id.getClass().getMethod("getPartitionKey");
+            method.setAccessible(true);
+            return method.invoke(id);
+        } catch (NoSuchMethodException e) {
+            log.debug("getPartitionKey method not found for {}, using toString()", id.getClass().getName());
+            return id.toString();
+        } catch (IllegalAccessException | InvocationTargetException e) {
+            log.warn("Failed to invoke getPartitionKey on {}: {}", id.getClass().getName(), e.getMessage());
+            return id.toString();
+        }
+    }
+    
+    private Key convertToEnhancedKey(Map<String, AttributeValue> keyMap) {
+        Key.Builder keyBuilder = Key.builder();
+        
+        String partitionKeyName = entityMapper.getPartitionKeyName();
+        AttributeValue partitionKeyValue = keyMap.get(partitionKeyName);
+        if (partitionKeyValue != null) {
+            keyBuilder.partitionValue(extractKeyValue(partitionKeyValue));
+        }
+        
+        String sortKeyName = entityMapper.getSortKeyName();
+        if (sortKeyName != null) {
+            AttributeValue sortKeyValue = keyMap.get(sortKeyName);
+            if (sortKeyValue != null) {
+                keyBuilder.sortValue(extractKeyValue(sortKeyValue));
+            }
+        }
+        return keyBuilder.build();
+    }
+    
+    private String extractKeyValue(AttributeValue value) {
+        if (value.s() != null) return value.s();
+        if (value.n() != null) return value.n();
+        if (value.b() != null) return value.b().toString();
+        return value.toString();
+    }
+    
+    @Override
+    public <S extends T> S save(final S item) {
         if (item == null) {
             throw new IllegalArgumentException("item cannot be null");
         }
         table.putItem(item);
+        return item;
     }
     
-    /**
-     * Finds an item by its partition and sort key.
-     *
-     * @param partitionKey the partition key value (must not be null)
-     * @param sortKey      the sort key value (nullable)
-     * @return an {@link Optional} containing the found item, or empty if not found
-     * @throws IllegalArgumentException if {@code partitionKey} is null
-     * @since 1.0.0
-     */
     @Override
-    public Optional<T> findById(String partitionKey, String sortKey) {
-        if (partitionKey == null) {
-            throw new IllegalArgumentException("partitionKey cannot be null");
+    public boolean exists(final ID id) {
+        if (id == null) {
+            throw new IllegalArgumentException("id cannot be null");
         }
-        Key.Builder keyBuilder = Key.builder()
-            .partitionValue(partitionKey);
-        
-        if (sortKey != null) {
-            keyBuilder.sortValue(sortKey);
-        }
-        
-        T item = table.getItem(keyBuilder.build());
-        return Optional.ofNullable(item);
+        return findById(id).isPresent();
     }
     
-    /**
-     * Finds an item by its partition key.
-     *
-     * @param partitionKey the partition key value
-     * @return an {@link Optional} containing the found item, or empty if not found
-     * @throws IllegalArgumentException if {@code partitionKey} is null
-     * @see #findById(String, String)
-     * @since 1.0.0
-     */
     @Override
-    public Optional<T> findById(String partitionKey) {
-        if (partitionKey == null) {
-            throw new IllegalArgumentException("partitionKey cannot be null");
+    public long count() {
+        return dynamoDbClient.describeTable(b -> b.tableName(table.tableName()))
+            .table()
+            .itemCount();
+    }
+    
+    public <S extends T> List<S> save(final Iterable<S> entities) {
+        if (entities == null) {
+            throw new IllegalArgumentException("entities cannot be null");
         }
-        return findById(partitionKey, null);
+        final List<S> entityList = new ArrayList<>();
+        for (final S entity : entities) {
+            if (entity == null) {
+                throw new IllegalArgumentException("entities cannot contain null elements");
+            }
+            save(entity);
+            entityList.add(entity);
+        }
+        return entityList;
+    }
+    
+    public <S extends T> S saveIfNotExist(final S item) {
+        if (item == null) {
+            throw new IllegalArgumentException("entity must not be null");
+        }
+        final ID id = entityMapper.extractId(item);
+        if (!exists(id)) {
+            save(item);
+        }
+        return item;
     }
     
     /**
@@ -195,28 +339,17 @@ public class EnhancedDynamoRepository<T> implements DatabaseRepository<T> {
         table.deleteItem(item);
     }
     
-    /**
-     * Deletes an item from the DynamoDB table using the specified partition and sort keys.
-     * <p>
-     * If the {@code sortKey} is null, only the partition key is used to identify the item to be deleted.
-     *
-     * @param partitionKey the partition key value; must not be {@code null}
-     * @param sortKey      the sort key value; may be {@code null}
-     * @throws IllegalArgumentException if {@code partitionKey} is null
-     */
     @Override
-    public void deleteById(String partitionKey, String sortKey) {
-        if (partitionKey == null) {
-            throw new IllegalArgumentException("partitionKey cannot be null");
+    public void deleteById(final ID id) {
+        if (id == null) {
+            throw new IllegalArgumentException("id cannot be null");
         }
-        Key.Builder keyBuilder = Key.builder()
-            .partitionValue(partitionKey);
-        
-        if (sortKey != null) {
-            keyBuilder.sortValue(sortKey);
+        final Optional<T> item = findById(id);
+        if (item.isPresent()) {
+            delete(item.get());
+        } else {
+            throw new IllegalArgumentException("No record found for id: " + id);
         }
-        
-        table.deleteItem(keyBuilder.build());
     }
     
     /**
@@ -333,64 +466,29 @@ public class EnhancedDynamoRepository<T> implements DatabaseRepository<T> {
         return allUnprocessedItems;
     }
     
-    /**
-     * Retrieves a batch of items from the DynamoDB table by their partition keys and sort keys.
-     * <p>
-     * Both the partitionKeys and sortKeys lists must be of the same size (meaning each partition 
-     * key must have a corresponding sort key), to retrieve an item. If any of the parameters are 
-     * null or the lists do not have the same size, an {@link IllegalArgumentException} will be thrown.
-     * If the lists are empty, an empty {@link List} is returned.
-     *
-     * @param partitionKeys the list of partition keys; must not be {@code null} or empty
-     * @param sortKeys the list of sort keys; must not be {@code null} or empty
-     * @return a {@link List} of items corresponding to the provided keys or an empty list if no items are found
-     * @throws IllegalArgumentException if {@code partitionKeys} or {@code sortKeys} is null, if they differ in size,
-     * or if the size is zero
-     */
     @Override
-    public List<T> batchGetByIds(List<String> partitionKeys, List<String> sortKeys) {
-        
-        /*  NOTE:
-            Amazon DynamoDB BatchGetItem has a few limitations as mentioned below for ready reference: 
-            - Maximum items per request: 100 items total across all tables
-            - Maximum data size per request: 16 MB of data
-            - Item size limit: Each item must be ≤ 400 KB
-            - No duplicate keys: You can't specify the same key more than once in a single request
-            - Unprocessed keys: If DynamoDB can't process all items (due to throttling or size limits), 
-              it returns UnprocessedKeys so you can retry
-         */
-        
-        if (partitionKeys == null) {
-            throw new IllegalArgumentException("partitionKeys must not be null");
+    public List<T> batchGetByIds(List<ID> ids) {
+        if (ids == null) {
+            throw new IllegalArgumentException("ids must not be null");
         }
-        if (sortKeys == null) {
-            throw new IllegalArgumentException("sortKeys must not be null");
+        if (ids.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("ids cannot contain null elements");
         }
-        if (partitionKeys.size() != sortKeys.size()) {
-            throw new IllegalArgumentException("partitionKeys and sortKeys must have the same size");
-        }
-        if (partitionKeys.isEmpty()) {
+        if (ids.isEmpty()) {
             return List.of();
         }
         
         final ReadBatch.Builder<T> readBatchBuilder = ReadBatch.builder(itemClass)
             .mappedTableResource(table);
         
-        for (int i = 0; i < partitionKeys.size(); i++) {
-            final String pk = partitionKeys.get(i);
-            final String sk = sortKeys.get(i);
-            readBatchBuilder.addGetItem(
-                Key.builder()
-                    .partitionValue(pk)
-                    .sortValue(sk)
-                    .build()
-            );
+        for (final ID id : ids) {
+            final Map<String, AttributeValue> keyMap = buildKeyMap(id);
+            final Key key = convertToEnhancedKey(keyMap);
+            readBatchBuilder.addGetItem(key);
         }
         
-        final ReadBatch readBatch = readBatchBuilder.build();
-        
         final BatchGetItemEnhancedRequest batchRequest = BatchGetItemEnhancedRequest.builder()
-            .readBatches(readBatch)
+            .readBatches(readBatchBuilder.build())
             .build();
         
         return enhancedClient.batchGetItem(batchRequest)
@@ -399,6 +497,7 @@ public class EnhancedDynamoRepository<T> implements DatabaseRepository<T> {
             .collect(Collectors.toList());
     }
     
+   
     /**
      * Deletes a batch of items from DynamoDB using the enhanced client.
      * <br>
@@ -498,7 +597,8 @@ public class EnhancedDynamoRepository<T> implements DatabaseRepository<T> {
         // Build QueryEnhancedRequest
         QueryEnhancedRequest.Builder requestBuilder = QueryEnhancedRequest.builder()
             .queryConditional(conditional)
-            .scanIndexForward(querySpec.isScanForward());
+            .scanIndexForward(querySpec.isScanForward())
+            .consistentRead(querySpec.isConsistentRead());
         
         if (querySpec.getLimit() != null) {
             requestBuilder.limit(querySpec.getLimit());
@@ -530,6 +630,15 @@ public class EnhancedDynamoRepository<T> implements DatabaseRepository<T> {
                 .items()
                 .stream()
                 .collect(Collectors.toList());
+        }
+    }
+    
+    public void delete(final Iterable<? extends T> entities) {
+        if (entities == null) {
+            throw new IllegalArgumentException("entities must not be null");
+        }
+        for (final T entity : entities) {
+            delete(entity);
         }
     }
     

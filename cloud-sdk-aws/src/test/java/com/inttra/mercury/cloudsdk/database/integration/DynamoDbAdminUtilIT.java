@@ -3,6 +3,7 @@ package com.inttra.mercury.cloudsdk.database.integration;
 import com.inttra.mercury.cloudsdk.database.util.DynamoDbAdminUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeDefinition;
 import software.amazon.awssdk.services.dynamodb.model.DeleteTableRequest;
@@ -22,7 +23,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 @Slf4j
-class DynamoDbAdminUtilIntegrationTest extends BaseDynamoIntegrationTest {
+@Tag("integration")
+class DynamoDbAdminUtilIT extends BaseDynamoIT {
     
     private static final String TABLE_NAME = "IntegrationTestTable";
     

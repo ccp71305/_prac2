@@ -16,7 +16,10 @@ public interface QuerySpec {
     String getSortKeyCondition();
     CloudAttributeValue getSortKeyValue();
     Map<String, String> getFilterExpressions();
+    String getFilterExpression();
     Map<String, CloudAttributeValue> getExpressionAttributeValues();
+    String getQueryExpression();
     Integer getLimit();
     boolean isScanForward();
+    boolean isConsistentRead();
 }
