@@ -1,5 +1,6 @@
 package com.inttra.mercury.cloudsdk.database.integration;
 
+import com.inttra.mercury.cloudsdk.database.api.id.DefaultPartitionKey;
 import com.inttra.mercury.cloudsdk.database.impl.StandardDynamoRepository;
 import com.inttra.mercury.cloudsdk.database.model.ReflectionEntityMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -27,10 +28,10 @@ class PartitionKeyOnlyRepositoryIT extends BaseDynamoIT {
     
     private static final String TEST_TABLE_NAME = "PartitionKeyOnlyTestTable";
     
-    private static StandardDynamoRepository<PartitionKeyOnlyTestEntity, ReflectionEntityMapper.DefaultPartitionKey<String>> repository;
+    private static StandardDynamoRepository<PartitionKeyOnlyTestEntity, DefaultPartitionKey<String>> repository;
     
-    public static ReflectionEntityMapper.DefaultPartitionKey<String> partitionKey(String pk) {
-        return new ReflectionEntityMapper.DefaultPartitionKey<>(pk);
+    public static DefaultPartitionKey<String> partitionKey(String pk) {
+        return new DefaultPartitionKey<>(pk);
     }
     
     @BeforeAll
@@ -103,7 +104,7 @@ class PartitionKeyOnlyRepositoryIT extends BaseDynamoIT {
         void shouldSavePartitionOnlyEntityIfNotExist() {
             // Arrange
             final PartitionKeyOnlyTestEntity entity = new PartitionKeyOnlyTestEntity("pk-saveifnotexist", "data-saveifnotexist");
-            final ReflectionEntityMapper.DefaultPartitionKey<String> id = partitionKey(entity.getPk());
+            final DefaultPartitionKey<String> id = partitionKey(entity.getPk());
             
             // Act
             final Optional<PartitionKeyOnlyTestEntity> before = repository.findById(id);

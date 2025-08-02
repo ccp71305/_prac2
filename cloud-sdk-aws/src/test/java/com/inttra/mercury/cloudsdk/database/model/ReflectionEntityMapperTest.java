@@ -161,7 +161,7 @@ class ReflectionEntityMapperTest {
         @ParameterizedTest
         @MethodSource("invalidTypes")
         void shouldThrowForInvalidTypes(Class<?> type, String expectedMessage) {
-            assertThatThrownBy(() -> new ReflectionEntityMapper<>(type))
+            assertThatThrownBy(() -> new ReflectionEntityMapper<>(type, "pk", "sk"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(expectedMessage);
         }

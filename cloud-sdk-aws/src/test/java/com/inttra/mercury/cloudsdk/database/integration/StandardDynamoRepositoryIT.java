@@ -82,10 +82,6 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
         );
     }
     
-    public static CompositeKey<String, String> key(String pk, String sk) {
-        return new ReflectionEntityMapper.DefaultCompositeKey<>(pk, sk);
-    }
-    
     @AfterAll
     static void cleanupTable() {
         try {
@@ -123,7 +119,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
         
         // Act
         final TestEntity saved = repository.save(entity);
-        final Optional<TestEntity> found = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
+        final Optional<TestEntity> found = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
         
         // Assert
         assertThat(saved)
@@ -147,7 +143,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
         void shouldSaveCompositeEntityIfNotExist() {
             // Arrange
             final TestEntity entity = new TestEntity("pk-saveifnotexist", "sk-saveifnotexist", "data-saveifnotexist");
-            final CompositeKey<String, String> id = key(entity.getPartitionKey(), entity.getSortKey());
+            final CompositeKey<String, String> id = buildCompositeKey(entity.getPartitionKey(), entity.getSortKey());
             
             // Act
             final Optional<TestEntity> before = repository.findById(id);
@@ -180,7 +176,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
         repository.delete(entity);
         
         // Assert
-        Optional<TestEntity> found = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
+        Optional<TestEntity> found = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
         assertThat(found).isEmpty();
     }
     
@@ -213,8 +209,8 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             repository.save(entity3);
             
             List<CompositeKey<String, String>> ids = List.of(
-                key("pk-batch-1", "sk-batch-1"),
-                key("pk-batch-2", "sk-batch-2")
+                buildCompositeKey("pk-batch-1", "sk-batch-1"),
+                buildCompositeKey("pk-batch-2", "sk-batch-2")
             );
             
             // Act
@@ -241,7 +237,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             
             // Combine partition and sort keys into composite keys
             List<CompositeKey<String, String>> ids = IntStream.range(0, partitionKeys.size())
-                .mapToObj(i -> key(partitionKeys.get(i), sortKeys.get(i)))
+                .mapToObj(i -> buildCompositeKey(partitionKeys.get(i), sortKeys.get(i)))
                 .toList();
             
             // Act
@@ -262,7 +258,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
                 // Simulate building composite keys from mismatched lists
                 // This would result in some keys having null partition keys
                 final List<CompositeKey<String, String>> ids = IntStream.range(0, Math.max(partitionKeys.size(), sortKeys.size()))
-                    .mapToObj(i -> key(
+                    .mapToObj(i -> buildCompositeKey(
                         i < partitionKeys.size() ? partitionKeys.get(i) : null,
                         i < sortKeys.size() ? sortKeys.get(i) : null
                     ))
@@ -282,7 +278,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             // Act & Assert
             assertThatThrownBy(() -> {
                 List<CompositeKey<String, String>> ids = sortKeys.stream()
-                    .map(sortKey -> key(null, sortKey))
+                    .map(sortKey -> buildCompositeKey(null, sortKey))
                     .toList();
                 
                 repository.batchGetByIds(ids);
@@ -299,7 +295,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             // Act & Assert
             assertThatThrownBy(() -> {
                 final List<CompositeKey<String, String>> ids = partitionKeys.stream()
-                    .map(partitionKey -> key(partitionKey, null))
+                    .map(partitionKey -> buildCompositeKey(partitionKey, null))
                     .toList();
                 
                 repository.batchGetByIds(ids);
@@ -339,7 +335,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             
             // Assert
             for (final TestEntity item : items) {
-                assertThat(repository.findById(key(item.getPartitionKey(), item.getSortKey())))
+                assertThat(repository.findById(buildCompositeKey(item.getPartitionKey(), item.getSortKey())))
                     .as("Item with pk=%s, sk=%s should be deleted", item.getPartitionKey(), item.getSortKey())
                     .isEmpty();
             }
@@ -390,7 +386,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             
             // Assert
             for (TestEntity item : items) {
-                assertThat(repository.findById(key(item.getPartitionKey(), item.getSortKey())))
+                assertThat(repository.findById(buildCompositeKey(item.getPartitionKey(), item.getSortKey())))
                     .isEmpty();
             }
         }
@@ -504,7 +500,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             
             // Act
             repository.save(entity);
-            final Optional<TestEntity> loaded = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
+            final Optional<TestEntity> loaded = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
             
             // Assert
             assertThat(loaded).isPresent();
@@ -528,7 +524,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             
             // Act
             repository.save(entity);
-            final Optional<TestEntity> loaded = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
+            final Optional<TestEntity> loaded = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
             
             // Assert
             assertThat(loaded).isPresent();
@@ -562,7 +558,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             
             // Act
             repository.save(entity);
-            final java.util.Optional<TestEntity> loaded = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
+            final java.util.Optional<TestEntity> loaded = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
             
             // Assert
             assertThat(loaded).isPresent();
@@ -582,7 +578,7 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             
             // Act
             repository.save(entity);
-            final java.util.Optional<TestEntity> loaded = repository.findById(key(entity.getPartitionKey(), entity.getSortKey()));
+            final java.util.Optional<TestEntity> loaded = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
             
             // Assert
             assertThat(loaded).isPresent();

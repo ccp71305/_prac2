@@ -398,18 +398,6 @@ public class StandardDynamoRepository<T, ID extends EntityId> implements Databas
         dynamoDbClient.deleteItem(b -> b.tableName(tableName).key(keyMap));
     }
     
-    /**
-     * Deletes the specified item from the DynamoDB table. The item's partition and sort keys 
-     * are extracted using the configured {@code EntityMapper} and used to identify the item 
-     * to be deleted. Throws exceptions if required key values are missing or invalid.
-     *
-     * @param item the item to be deleted; must not be null, and must contain valid partition 
-     *             and (if applicable) sort key values
-     * @throws IllegalArgumentException if the item is null or its partition/sort key values 
-     *                                  are missing or invalid
-     * @throws IllegalStateException if the partition key name is missing from the 
-     *                               {@code EntityMapper} configuration
-     */
     @Override
     public void delete(T item) {
         if (item == null) {
@@ -422,6 +410,11 @@ public class StandardDynamoRepository<T, ID extends EntityId> implements Databas
         }
         final Map<String, AttributeValue> keyMap = buildKeyMap(id);
         dynamoDbClient.deleteItem(b -> b.tableName(tableName).key(keyMap));
+    }
+    
+    @Override
+    public void delete(Iterable<? extends T> entities) {
+        
     }
     
     @Override

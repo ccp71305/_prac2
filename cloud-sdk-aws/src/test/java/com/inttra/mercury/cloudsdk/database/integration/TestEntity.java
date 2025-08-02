@@ -11,6 +11,8 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbAttri
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbConvertedBy;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSecondaryPartitionKey;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSecondarySortKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortKey;
 
 import java.time.OffsetDateTime;
@@ -26,8 +28,10 @@ public class TestEntity implements CompositeKey<String, String> {
     private Date createdAt;
     private OffsetDateTime offsetDateTime;
     
+    @Getter
     @DynamoDbField("gsi_pk")
     private String gsiPk;
+    @Getter
     @DynamoDbField("gsi_sk")
     private String gsiSk;
     @Getter
@@ -59,15 +63,13 @@ public class TestEntity implements CompositeKey<String, String> {
         this.sk = sk;
     }
     
+    @DynamoDbSecondaryPartitionKey(indexNames = "GSI1")
     @DynamoDbAttribute("gsi_pk")
-    public String getGsiPk() {
-        return gsiPk;
-    }
+    public String getGsiPk() { return gsiPk; }
     
+    @DynamoDbSecondarySortKey(indexNames = "GSI1")
     @DynamoDbAttribute("gsi_sk")
-    public String getGsiSk() {
-        return gsiSk;
-    }
+    public String getGsiSk() { return gsiSk; }
     
     @Override
     public boolean isValid() {

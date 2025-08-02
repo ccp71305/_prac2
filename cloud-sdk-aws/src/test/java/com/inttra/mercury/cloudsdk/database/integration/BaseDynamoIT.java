@@ -1,5 +1,7 @@
 package com.inttra.mercury.cloudsdk.database.integration;
 
+import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
+import com.inttra.mercury.cloudsdk.database.api.id.DefaultCompositeKey;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -92,5 +94,9 @@ public abstract class BaseDynamoIT {
                 dynamoServer = null;
             }
         }        
+    }
+    
+    public static CompositeKey<String, String> buildCompositeKey(String pk, String sk) {
+        return new DefaultCompositeKey<>(pk, sk);
     }
 }
