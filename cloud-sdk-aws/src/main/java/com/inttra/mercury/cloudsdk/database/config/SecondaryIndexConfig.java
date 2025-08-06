@@ -1,5 +1,7 @@
 package com.inttra.mercury.cloudsdk.database.config;
 
+import lombok.Getter;
+
 import java.util.List;
 
 /**
@@ -8,6 +10,7 @@ import java.util.List;
  * @see DynamoDbClientConfig
  * @since 2.0.0
  */
+@Getter
 public final class SecondaryIndexConfig {
     private final String indexName;
     private final List<String> keyAttributes;
@@ -19,22 +22,6 @@ public final class SecondaryIndexConfig {
         this.keyAttributes = builder.keyAttributes;
         this.readCapacityUnits = builder.readCapacityUnits;
         this.writeCapacityUnits = builder.writeCapacityUnits;
-    }
-    
-    public String getIndexName() {
-        return indexName;
-    }
-    
-    public List<String> getKeyAttributes() {
-        return keyAttributes;
-    }
-    
-    public Long getReadCapacityUnits() {
-        return readCapacityUnits;
-    }
-    
-    public Long getWriteCapacityUnits() {
-        return writeCapacityUnits;
     }
     
     /**

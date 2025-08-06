@@ -10,23 +10,107 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Immutable implementation of {@link QuerySpec}.
+ * Immutable implementation of the {@link QuerySpec} interface.
+ * <p>
+ * This class represents the specifications for a query to be executed on a DynamoDB table or index.
+ * It includes details such as the table name, index name, partition key, sort key, filter expressions,
+ * and other query parameters.
+ * </p>
+ * <p>
+ * Instances of this class are created using the {@link Builder} class, ensuring immutability and
+ * thread-safety. The builder validates required fields such as {@code tableName}, {@code partitionKeyName},
+ * and {@code partitionKeyValue}.
+ * </p>
  *
+ * @since 1.0
+ * @see QuerySpec
+ * @see Builder
  */
 public final class DefaultQuerySpec implements QuerySpec {
+    /**
+     * The name of the DynamoDB table to query.
+     * This field is mandatory and must not be null.
+     */
     private final String tableName;
+    
+    /**
+     * The name of the index to query, if applicable.
+     * If null, the query will be executed on the main table.
+     */
     private final String indexName;
+    
+    /**
+     * The name of the partition key attribute.
+     * This field is mandatory and must not be null.
+     */
     private final String partitionKeyName;
+    
+    /**
+     * The value of the partition key attribute.
+     * This field is mandatory and must not be null.
+     */
     private final CloudAttributeValue partitionKeyValue;
+    
+    /**
+     * The name of the sort key attribute, if applicable.
+     * If null, no sort key condition will be applied.
+     */
     private final String sortKeyName;
+    
+    /**
+     * The condition to apply to the sort key (e.g., EQ, BEGINS_WITH).
+     * If null, no sort key condition will be applied.
+     */
     private final String sortKeyCondition;
+    
+    /**
+     * The value of the sort key attribute, if applicable.
+     * If null, no sort key condition will be applied.
+     */
     private final CloudAttributeValue sortKeyValue;
+    
+    /**
+     * A map of filter expressions to apply to the query.
+     * The key is the attribute name, and the value is the filter condition.
+     * If null or empty, no filter expressions will be applied.
+     */
     private final Map<String, String> filterExpressions;
+    
+    /**
+     * A single filter expression to apply to the query.
+     * If null or empty, no filter expression will be applied.
+     */
     private final String filterExpression;
+    
+    /**
+     * A map of attribute values used in the filter expressions.
+     * The key is the placeholder name, and the value is the attribute value.
+     * If null or empty, no attribute values will be used.
+     */
     private final Map<String, CloudAttributeValue> expressionAttributeValues;
+    
+    /**
+     * The maximum number of items to return in the query result.
+     * If null, no limit will be applied.
+     */
     private final Integer limit;
+    
+    /**
+     * Whether the query results should be returned in ascending order.
+     * Defaults to true.
+     */
     private final boolean scanForward;
+    
+    /**
+     * Whether the query should use strongly consistent reads.
+     * Defaults to false.
+     */
     private final boolean consistentRead;
+    
+    /**
+     * A custom query expression to use for the query.
+     * If null, the query will be constructed using the other fields.
+     */
     private final String queryExpression;
     
     private DefaultQuerySpec(Builder builder) {

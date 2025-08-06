@@ -3,12 +3,10 @@ package com.inttra.mercury.cloudsdk.database.impl;
 import com.inttra.mercury.cloudsdk.database.api.DatabaseRepository;
 import com.inttra.mercury.cloudsdk.database.api.EntityMapper;
 import com.inttra.mercury.cloudsdk.database.api.QuerySpec;
-import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
 import com.inttra.mercury.cloudsdk.database.api.id.EntityId;
 import com.inttra.mercury.cloudsdk.database.config.DynamoRepositoryConfig;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.pagination.sync.SdkIterable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
@@ -27,11 +25,8 @@ import software.amazon.awssdk.enhanced.dynamodb.model.WriteBatch;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
-import java.lang.reflect.InvocationTargetException;
-import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +51,8 @@ import static java.lang.Thread.sleep;
  * @see DynamoDbEnhancedClient
  */
 @Slf4j
-public class EnhancedDynamoRepository<T, ID extends EntityId> implements DatabaseRepository<T, ID> {
+public class EnhancedDynamoRepository<T, ID extends EntityId> 
+    extends AbstractDynamoRepository<T, ID> {
     
     /**
      * The low-level DynamoDb client used for direct interactions with DynamoDB.
@@ -118,6 +114,7 @@ public class EnhancedDynamoRepository<T, ID extends EntityId> implements Databas
                                     Class<T> itemClass,
                                     EntityMapper<T, ID> entityMapper,
                                     DynamoRepositoryConfig repositoryConfig) {
+        super(entityMapper, dynamoDbClient, tableName);
         if (enhancedClient == null) {
             throw new IllegalArgumentException("enhancedClient must not be null");
         }
@@ -129,10 +126,7 @@ public class EnhancedDynamoRepository<T, ID extends EntityId> implements Databas
         }
         if (repositoryConfig == null) {
             throw new IllegalArgumentException("repositoryConfig must not be null");
-        }
-        if (entityMapper == null) {
-            throw new IllegalArgumentException("entityMapper must not be null");
-        }
+        }        
         if (dynamoDbClient == null) {
             throw new IllegalArgumentException("dynamoDbClient must not be null");
         }
@@ -325,61 +319,27 @@ public class EnhancedDynamoRepository<T, ID extends EntityId> implements Databas
             throw new IllegalArgumentException("querySpec cannot be null");
         }
         
-        // Use conversion methods from DefaultQuerySpec
-        AttributeValue partitionKeyValue = ((DefaultQuerySpec) querySpec).getPartitionKeyAttributeValue();
-        AttributeValue sortKeyValue = ((DefaultQuerySpec) querySpec).getSortKeyAttributeValue();
+        final AttributeValue partitionKeyValue = ((DefaultQuerySpec) querySpec).getPartitionKeyAttributeValue();
+        final QueryConditional conditional = querySpec.getSortKeyName() != null
+            && querySpec.getSortKeyCondition() != null
+            && querySpec.getSortKeyValue() != null
+            ? buildSortKeyConditional(querySpec, partitionKeyValue)
+            : QueryConditional.keyEqualTo(Key.builder().partitionValue(partitionKeyValue).build());
         
-        // Build QueryConditional
-        QueryConditional conditional;
-        if (querySpec.getSortKeyName() != null && querySpec.getSortKeyCondition() != null && querySpec.getSortKeyValue() != null) {
-            // Example: BETWEEN, BEGINS_WITH, etc. (expand as needed)
-            conditional = switch (querySpec.getSortKeyCondition().toUpperCase()) {
-                case "BEGINS_WITH" -> QueryConditional.sortBeginsWith(
-                    Key.builder()
-                        .partitionValue(partitionKeyValue)
-                        .sortValue(sortKeyValue)
-                        .build());
-                case "BETWEEN" ->
-                    // For BETWEEN, you may need to extend QuerySpec to support two sort key values
-                    throw new UnsupportedOperationException("BETWEEN not yet implemented");
-                case "=", "EQ" -> QueryConditional.keyEqualTo(
-                    Key.builder()
-                        .partitionValue(partitionKeyValue)
-                        .sortValue(sortKeyValue)
-                        .build());
-                default ->
-                    throw new IllegalArgumentException("Unsupported sort key condition: " + querySpec.getSortKeyCondition());
-            };
-        } else {
-            conditional = QueryConditional.keyEqualTo(
-                Key.builder()
-                    .partitionValue(partitionKeyValue)
-                    .build());
-        }
-        
-        // Build QueryEnhancedRequest
-        QueryEnhancedRequest.Builder requestBuilder = QueryEnhancedRequest.builder()
+        final QueryEnhancedRequest.Builder requestBuilder = QueryEnhancedRequest.builder()
             .queryConditional(conditional)
             .scanIndexForward(querySpec.isScanForward())
-            .consistentRead(querySpec.isConsistentRead());
+            .consistentRead(querySpec.isConsistentRead());        
         
         if (querySpec.getLimit() != null) {
             requestBuilder.limit(querySpec.getLimit());
-        }
+        }        
         
         if (querySpec.getFilterExpression() != null && !querySpec.getFilterExpression().isEmpty()) {
-            Map<String, AttributeValue> exprAttrValues = ((DefaultQuerySpec) querySpec).getExpressionAttributeValuesAsAws();
-            Map<String, String> exprAttrNames = querySpec.getFilterExpressions();
-            requestBuilder.filterExpression(
-                Expression.builder()
-                    .expression(querySpec.getFilterExpression())
-                    .expressionNames(exprAttrNames)
-                    .expressionValues(exprAttrValues)
-                    .build()
-            );
+            requestBuilder.filterExpression(buildFilterExpression(querySpec));
         }
         
-        QueryEnhancedRequest request = requestBuilder.build();
+        final QueryEnhancedRequest request = requestBuilder.build();
         
         // Use index if specified, otherwise use table
         if (querySpec.getIndexName() != null) {
@@ -394,6 +354,26 @@ public class EnhancedDynamoRepository<T, ID extends EntityId> implements Databas
                 .stream()
                 .collect(Collectors.toList());
         }
+    }
+    
+    private QueryConditional buildSortKeyConditional(final QuerySpec querySpec, final AttributeValue partitionKeyValue) {
+        final AttributeValue sortKeyValue = ((DefaultQuerySpec) querySpec).getSortKeyAttributeValue();
+        return switch (querySpec.getSortKeyCondition().toUpperCase()) {
+            case "BEGINS_WITH" ->
+                QueryConditional.sortBeginsWith(Key.builder().partitionValue(partitionKeyValue).sortValue(sortKeyValue).build());
+            case "=", "EQ" ->
+                QueryConditional.keyEqualTo(Key.builder().partitionValue(partitionKeyValue).sortValue(sortKeyValue).build());
+            default ->
+                throw new IllegalArgumentException("Unsupported sort key condition: " + querySpec.getSortKeyCondition());
+        };
+    }
+    
+    private Expression buildFilterExpression(final QuerySpec querySpec) {
+        return Expression.builder()
+            .expression(querySpec.getFilterExpression())
+            .expressionNames(querySpec.getFilterExpressions())
+            .expressionValues(((DefaultQuerySpec) querySpec).getExpressionAttributeValuesAsAws())
+            .build();
     }
     
     /**
@@ -420,24 +400,6 @@ public class EnhancedDynamoRepository<T, ID extends EntityId> implements Databas
             log.warn("Find all unpaginated scan is disabled for the entity. Please enable it explicitly in DAO.");
             return Collections.emptyList();
         }
-    }
-    
-    /**
-     * Retrieves the total number of items in the DynamoDB table.
-     * <br>
-     * This method uses the low-level {@link DynamoDbClient#describeTable} API to fetch the item count
-     * from the table's metadata. The count is accurate as of the last table update and may not reflect
-     * real-time changes.
-     *
-     * @return the total number of items in the table
-     * @since 1.0
-     * @see DynamoDbClient#describeTable
-     */
-    @Override
-    public long count() {
-        return dynamoDbClient.describeTable(b -> b.tableName(table.tableName()))
-            .table()
-            .itemCount();
     }
     
     /**
@@ -850,120 +812,6 @@ public class EnhancedDynamoRepository<T, ID extends EntityId> implements Databas
             firstPage.items(),
             firstPage.lastEvaluatedKey().isEmpty() ? null : firstPage.lastEvaluatedKey()
         );
-    }
-    
-    /**
-     * Builds a key map for the given entity identifier.
-     * <p>
-     * This method constructs a map of attribute names and values representing the partition key
-     * and, if applicable, the sort key for the provided {@link EntityId}.
-     * </p>
-     * <p>
-     * If the entity identifier is a {@link CompositeKey}, both the partition key and sort key
-     * are included in the map. For single-key entities, only the partition key is added.
-     * </p>
-     *
-     * @param id the entity identifier; must not be {@code null}
-     * @return a map containing the partition key and optionally the sort key
-     * @throws IllegalArgumentException if the {@code id} is {@code null}, or if the partition key
-     *                                  or sort key names are not properly configured
-     * @since 1.0
-     * @see EntityId
-     * @see CompositeKey
-     */
-    private Map<String, AttributeValue> buildKeyMap(final EntityId id) {
-        // Same implementation as in StandardDynamoRepository
-        final Map<String, AttributeValue> keyMap = new HashMap<>();
-        final String partitionKeyName = entityMapper.getPartitionKeyName();
-        if (partitionKeyName == null) {
-            throw new IllegalStateException("Partition key name cannot be null. Check your EntityMapper configuration.");
-        }
-        
-        Object partitionKeyValue;
-        Object sortKeyValue = null;
-        
-        if (id instanceof CompositeKey<?, ?> compositeKey) {
-            partitionKeyValue = compositeKey.getPartitionKey();
-            sortKeyValue = compositeKey.getSortKey();
-            
-            final String sortKeyName = entityMapper.getSortKeyName();
-            if (sortKeyName == null) {
-                throw new IllegalStateException("Sort key name cannot be null for composite key.");
-            }
-            
-            keyMap.put(partitionKeyName, toAttributeValue(partitionKeyValue));
-            keyMap.put(sortKeyName, toAttributeValue(sortKeyValue));
-        } else {
-            partitionKeyValue = extractPartitionKeyValue(id);
-            keyMap.put(partitionKeyName, toAttributeValue(partitionKeyValue));
-        }
-        return keyMap;
-    }
-    
-    /**
-     * Converts the given value to an {@link AttributeValue} for use with DynamoDB.
-     * <br>
-     * This method supports the following types:
-     * <ul>
-     *   <li>{@link String} - converted to a DynamoDB String attribute</li>
-     *   <li>{@link Number} - converted to a DynamoDB Number attribute</li>
-     *   <li>{@link ByteBuffer} - converted to a DynamoDB Binary attribute</li>
-     *   <li>Other types - converted to a DynamoDB String attribute using {@code toString()}</li>
-     * </ul>
-     * <br>
-     * If the value is {@code null}, an {@link IllegalArgumentException} is thrown.
-     *
-     * @param value the value to convert; must not be {@code null}
-     * @return the corresponding {@link AttributeValue}
-     * @throws IllegalArgumentException if {@code value} is {@code null}
-     * @since 1.0
-     * @see AttributeValue
-     */
-    private static AttributeValue toAttributeValue(final Object value) {
-        if (value == null) {
-            throw new IllegalArgumentException("partitionKeys must not be null");
-        }
-        if (value instanceof String) {
-            return AttributeValue.builder().s((String) value).build();
-        }
-        if (value instanceof Number) {
-            return AttributeValue.builder().n(value.toString()).build();
-        }
-        if (value instanceof ByteBuffer) {
-            return AttributeValue.builder().b(SdkBytes.fromByteBuffer((ByteBuffer) value)).build();
-        }
-        return AttributeValue.builder().s(value.toString()).build();
-    }
-    
-    /**
-     * Extracts the partition key value from the given {@link EntityId}.
-     * <br>
-     * This method attempts to invoke the {@code getPartitionKey} method on the provided {@code EntityId}.
-     * If the method is not found or cannot be accessed, the {@code toString()} representation of the {@code EntityId} is used instead.
-     * <br>
-     * <b>Note:</b> This method assumes that the {@code EntityId} class or its subclasses define a {@code getPartitionKey} method.
-     *
-     * @param id the {@link EntityId} from which to extract the partition key value; must not be {@code null}
-     * @return the partition key value as an {@link Object}; never {@code null}
-     * @throws IllegalArgumentException if the {@code id} is {@code null}
-     * @since 1.0
-     * @see EntityId
-     */
-    private Object extractPartitionKeyValue(final EntityId id) {
-        if (id == null) {
-            throw new IllegalArgumentException("Entity ID cannot be null");
-        }
-        try {
-            final var method = id.getClass().getMethod("getPartitionKey");
-            method.setAccessible(true);
-            return method.invoke(id);
-        } catch (NoSuchMethodException e) {
-            log.debug("getPartitionKey method not found for {}, using toString()", id.getClass().getName());
-            return id.toString();
-        } catch (IllegalAccessException | InvocationTargetException e) {
-            log.warn("Failed to invoke getPartitionKey on {}: {}", id.getClass().getName(), e.getMessage());
-            return id.toString();
-        }
     }
     
     /**

@@ -446,7 +446,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             
             assertThatThrownBy(() -> repository.batchGetByIds(keys))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("partitionKeys must not be null");
+                .hasMessage("partitionKey cannot be null");
         }
         
         @Test
@@ -459,7 +459,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             // Act & Assert
             assertThatThrownBy(() -> repository.batchGetByIds(keys))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("partitionKeys must not be null");
+                .hasMessage("partitionKey cannot be null");
         }
         
         @Test
@@ -472,7 +472,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             // Act & Assert
             assertThatThrownBy(() -> repository.batchGetByIds(keys))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("partitionKeys must not be null");
+                .hasMessage("partitionKey cannot be null");
         }
         
         @Test

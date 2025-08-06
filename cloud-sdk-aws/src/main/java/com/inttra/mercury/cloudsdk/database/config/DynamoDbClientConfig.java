@@ -56,32 +56,139 @@ import java.util.stream.Collectors;
 
 @Getter
 public class DynamoDbClientConfig extends BaseAwsConfig {
+    /**
+     * Default client execution timeout for the DynamoDB client.
+     * This constant specifies the maximum amount of time allowed for a complete
+     * client request to finish, including retries.
+     */
     private static final Duration DEFAULT_CLIENT_EXECUTION_TIMEOUT = Duration.ofSeconds(30);
+    
+    /**
+     * Default maximum number of concurrent connections for the DynamoDB client.
+     * This constant controls how many concurrent HTTP connections can be established by the client.
+     */
     private static final int DEFAULT_MAX_CONNECTIONS = 100;
     
+    /**
+     * The client execution timeout for the DynamoDB client.
+     * Specifies the maximum amount of time allowed for a complete client request to finish, including retries.
+     */
     private final Duration clientExecutionTimeout;
-    private final Integer maxConnections;
-    private final URI endpointOverride;
-    private final Duration requestTimeout;
-    private final Duration apiCallTimeout;
-    private final Duration apiCallAttemptTimeout;
-    private final Boolean consistentRead; // TODO Consider removing this from client config and include at 
-                                            // operation level when strictly needed (e.g., Booking Shipment id, carrier confirmation checks) 
-    private final String tablePrefix;
-    private final Boolean endpointDiscoveryEnabled;
-    private final BillingMode billingMode; // enum: PROVISIONED, PAY_PER_REQUEST
     
+    /**
+     * The maximum number of concurrent connections that the DynamoDB client can establish.
+     */
+    private final Integer maxConnections;
+    
+    /**
+     * A custom endpoint URI for the DynamoDB client.
+     * Allows the client to use a specific endpoint instead of the default AWS endpoint.
+     */
+    private final URI endpointOverride;
+    
+    /**
+     * The request timeout for the DynamoDB client.
+     * Specifies the maximum amount of time allowed for the client to wait for a request to complete.
+     */
+    private final Duration requestTimeout;
+    
+    /**
+     * The API call timeout for the DynamoDB client.
+     * Specifies the maximum amount of time allowed for a single API call to complete.
+     */
+    private final Duration apiCallTimeout;
+    
+    /**
+     * The API call attempt timeout for the DynamoDB client.
+     * Specifies the maximum amount of time allowed for a single attempt of an API call to complete.
+     */
+    private final Duration apiCallAttemptTimeout;
+    
+    /**
+     * Indicates whether consistent reads are enabled for the DynamoDB client.
+     * When enabled, read operations always return the latest committed value from the DynamoDB table.
+     */
+    private final Boolean consistentRead;
+    
+    /**
+     * The table prefix for the DynamoDB tables used by the client.
+     * This prefix is added to all table names to group or differentiate them in a shared environment.
+     */
+    private final String tablePrefix;
+    
+    /**
+     * Indicates whether endpoint discovery is enabled for the DynamoDB client.
+     * When enabled, the client dynamically determines which endpoint to use for requests.
+     */
+    private final Boolean endpointDiscoveryEnabled;
+    
+    /**
+     * The billing mode for the DynamoDB client.
+     * Determines how throughput resources are allocated and charged for the table.
+     */
+    private final BillingMode billingMode;
+    
+    /**
+     * The time-to-live (TTL) duration for the cache used by the DynamoDB client.
+     * Determines how long items remain in the cache before being evicted or refreshed.
+     */
     private final Duration cacheTtl;
+    
+    /**
+     * The maximum size of the cache for the DynamoDB client.
+     * Specifies the largest number of items the cache can hold.
+     */
     private final Long maxCacheSize;
+    
+    /**
+     * Indicates whether request metrics collection is enabled for the DynamoDB client.
+     */
     private final Boolean enableRequestMetrics;
+    
+    /**
+     * Indicates whether X-Ray tracing is enabled for the DynamoDB client.
+     */
     private final Boolean enableXRayTracing;
+    
+    /**
+     * A list of secondary index configurations for the DynamoDB client.
+     * Represents the configurations for secondary indexes used by the client.
+     */
     private final List<SecondaryIndexConfig> secondaryIndexes;
+    
+    /**
+     * The table encryption configuration for the DynamoDB client.
+     * Specifies the encryption settings for the table.
+     */
     private final TableEncryptionConfig tableEncryptionConfig;
+    
+    /**
+     * The read capacity units for the DynamoDB client.
+     * Specifies the provisioning for read operations.
+     */
     private final Long readCapacityUnits;
+    
+    /**
+     * The write capacity units for the DynamoDB client.
+     * Specifies the provisioning for write operations.
+     */
     private final Long writeCapacityUnits;
+    
+    /**
+     * The retry mode for the DynamoDB client.
+     * Determines the retry behavior for requests.
+     */
     private final RetryMode retryMode;
+    
+    /**
+     * Indicates whether the enhanced client is enabled for the DynamoDB client.
+     */
     private final Boolean enableEnhancedClient;
     
+    /**
+     * The regular expression pattern for validating table prefixes.
+     * Ensures that the table prefix matches one of the allowed prefixes.
+     */
     private static final String TABLE_PREFIX_PATTERN = "^_(prod|qa|int|cvt)_$";
     
     
