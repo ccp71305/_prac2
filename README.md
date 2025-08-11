@@ -133,3 +133,23 @@ Currently includes:
   <version>${mercury.emailsender.version}</version>
 </dependency>
 ```
+
+## Observability Metrics Reporting
+
+This module provides an implementation for reporting application metrics to an external observability API endpoint. It includes:
+
+- **ObservabilityMetricsReporter**: A Dropwizard `ScheduledReporter` that collects, filters, and sends metrics (gauges, counters, histograms, meters, timers) to a remote observability service. Filtering is supported via configurable include/exclude regex patterns.
+- **ExternalServiceSSLClient**: A secure HTTP client that supports mutual TLS authentication using PEM-formatted certificate and private key strings. It uses the JVM's default truststore for server certificate validation, matching Node.js behavior.
+
+### Key Features
+- Secure metrics reporting over HTTPS with mTLS
+- Flexible metric filtering
+- Easy integration with Dropwizard MetricRegistry
+
+### Usage
+1. Configure `ObservabilityMetricsReporterConfig` with endpoint URL, client certificate/key, and filtering patterns.
+2. Register `ObservabilityMetricsReporter` with your application's `MetricRegistry`.
+3. Metrics will be periodically sent to the configured observability endpoint using `ExternalServiceSSLClient`.
+
+---
+
