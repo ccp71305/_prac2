@@ -2,6 +2,8 @@ package com.inttra.mercury.cloudsdk.email.impl;
 
 import com.github.jknack.handlebars.Template;
 import com.google.common.base.Strings;
+import com.google.inject.Inject;
+import com.google.inject.Singleton;
 import com.inttra.mercury.cloudsdk.email.api.EmailService;
 import com.inttra.mercury.cloudsdk.email.api.MailContent;
 import com.inttra.mercury.cloudsdk.email.api.TemplateService;
@@ -14,14 +16,12 @@ import com.inttra.mercury.cloudsdk.email.model.EmailRequest;
 import com.inttra.mercury.cloudsdk.email.model.EmailSendResult;
 import com.inttra.mercury.cloudsdk.email.model.HandlebarsEmailTemplate;
 import com.inttra.mercury.cloudsdk.email.utils.EmailMimeUtils;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
+import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.exception.SdkServiceException;
 import software.amazon.awssdk.services.sesv2.SesV2Client;
-import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.sesv2.model.Destination;
 import software.amazon.awssdk.services.sesv2.model.EmailContent;
 import software.amazon.awssdk.services.sesv2.model.Message;
@@ -29,21 +29,19 @@ import software.amazon.awssdk.services.sesv2.model.RawMessage;
 import software.amazon.awssdk.services.sesv2.model.SendEmailRequest;
 import software.amazon.awssdk.services.sesv2.model.SendEmailResponse;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
 import javax.mail.internet.AddressException;
 import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.io.UnsupportedEncodingException;
-import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
-import java.util.Map;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
