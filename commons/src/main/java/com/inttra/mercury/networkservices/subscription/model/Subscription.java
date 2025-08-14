@@ -1,83 +1,157 @@
 package com.inttra.mercury.networkservices.subscription.model;
 
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.inttra.mercury.condition.Condition;
-import com.inttra.mercury.condition.ConditionOperator;
+import com.google.common.base.Strings;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
-@JsonIgnoreProperties(ignoreUnknown = true)
+/**
+ * Subscription model representing subscription configurations for various modules in the Mercury platform.
+ * Contains comprehensive subscription information including conditions, actions, preferences, and customizations
+ * used for automated processing and notification delivery across different business modules.
+ */
 @Data
-@Getter
-@Setter
-@Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Subscription {
+
     private String hashKey;
+
     private Integer inttraCompanyId;
+
     private String ediId;
-    private String moduleType;
+
+    private String ftpId;
+
+    private ModuleType moduleType;
+
     private String name;
+
     private String groupName;
-    private String contextCode;
+
     private Integer priority;
+
     private List<Condition> conditions;
+
     private ConditionOperator conditionOperator;
+
     private List<Action> actions;
+
     private Map<String, String> preferences;
+
     private Boolean activeFlag;
+
     private List<Customization> customizations;
+
     private Map<String, String> readOnlyConfigurations;
 
-    @JsonIgnore
-    public List<Action> getEDIActions(){
-        return getFilteredAction(ActionType.EDI);
-    }
+    private List<String> ediIdDescription;
+
+    private List<String> aperakEdiIdDescription;
 
     @JsonIgnore
-    public List<Action> getEDIAndSQSActions(){
-        return actions.stream()
-                .filter(action -> (action.getActionType().equals(ActionType.EDI) ||action.getActionType().equals(ActionType.EDI_WEBHOOK) ||action.getActionType().equals(ActionType.SQS)))
+    public List<Action> getEmailActions(){
+        return  actions.stream()
+                .filter(action -> action.getActionType().equals(ActionType.EMAIL))
                 .collect(Collectors.toList());
     }
 
-    public List<Action> getEmailActions(){
-        return getFilteredAction(ActionType.EMAIL);
-    }
 
     @JsonIgnore
     public List<Action> getErrorEmailActions(){
-        return getFilteredAction(ActionType.ERROR_EMAIL);
-    }
-
-    @JsonIgnore
-    public List<Action> getWebHookActions() {
-        return getFilteredAction(ActionType.WEBHOOK);
-    }
-
-    @JsonIgnore
-    private List<Action> getFilteredAction(ActionType actionType) {
-        return (actions == null)
-                ? new ArrayList<>()
-                : actions.stream()
-                .filter(action -> actionType == action.getActionType())
+        return  actions.stream()
+                .filter(action -> action.getActionType().equals(ActionType.ERROR_EMAIL))
                 .collect(Collectors.toList());
     }
 
-    public Boolean getActiveFlag() {
-        return activeFlag == null || activeFlag;
+    @JsonIgnore
+    public SubscriptionIdentifierType getSubscriptionIdentifier() {
+        if(this.inttraCompanyId != null && this.inttraCompanyId > 0) {
+            return SubscriptionIdentifierType.INTTRACompanyId;
+        }
+
+        if(!Strings.isNullOrEmpty(this.ediId)) {
+            return SubscriptionIdentifierType.EdiId;
+        }
+
+        if(!Strings.isNullOrEmpty(this.ftpId)) {
+            return SubscriptionIdentifierType.FtpId;
+        }
+
+        return SubscriptionIdentifierType.INTTRACompanyId; //Default to INTTRACompanyId
+    }
+
+
+    @JsonIgnore
+    public String getFirstContextCode() {
+        if(this.conditions != null) {
+            return this.conditions.stream().filter(Objects::nonNull).filter(condition -> TargetType.CONTEXT_CODE.equals(condition.getTargetType()))
+                    .map(Condition::getValues).flatMap(List::stream).findFirst().orElse(null);
+        }
+        return null;
+    }
+
+    @JsonIgnore
+    public List<Action> getAperakWatermillActions(){
+        return  actions.stream()
+                .filter(action -> action.getActionType().equals(ActionType.APERAK_WATERMILL))
+                .collect(Collectors.toList());
+    }
+
+
+    @JsonIgnore
+    public List<Action> getWatermillActions(){
+        return  actions.stream()
+                .filter(action -> action.getActionType().equals(ActionType.EDI_WATERMILL))
+                .collect(Collectors.toList());
+    }
+
+    @JsonIgnore
+    public List<Action> getWebhookActions(){
+        return  actions.stream()
+                .filter(action -> action.getActionType().equals(ActionType.WEBHOOK))
+                .collect(Collectors.toList());
+    }
+
+    @JsonIgnore
+    public List<Action> getEDIIDActions(){
+        return  actions.stream()
+                .filter(action -> action.getActionType().equals(ActionType.EDI))
+                .collect(Collectors.toList());
+    }
+
+    @JsonIgnore
+    public List<Action> getAPERAKEDIIDActions(){
+        return  actions.stream()
+                .filter(action -> action.getActionType().equals(ActionType.APERAK_EDI))
+                .collect(Collectors.toList());
+    }
+
+    @JsonIgnore
+    public List<String> getEmails(){
+        return  actions.stream()
+                .filter(action -> action.getActionType().equals(ActionType.EMAIL))
+                .map(Action::getRefId)
+                .collect(Collectors.toList());
+    }
+
+    @JsonIgnore
+    public List<String> getErrorEmail(){
+        return  actions.stream()
+                .filter(action -> action.getActionType().equals(ActionType.ERROR_EMAIL))
+                .map(Action::getRefId)
+                .collect(Collectors.toList());
     }
 
 }
-
