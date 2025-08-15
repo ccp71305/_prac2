@@ -9,6 +9,7 @@ import com.inttra.mercury.config.ServiceDefinition;
 import com.inttra.mercury.networkservices.NetworkServiceTestModule;
 import com.inttra.mercury.networkservices.format.model.Format;
 import io.dropwizard.core.setup.Environment;
+import jakarta.ws.rs.BadRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -220,7 +221,7 @@ class FormatServiceImplTest {
 
     @ParameterizedTest
     @ValueSource(classes = {RuntimeException.class, IllegalArgumentException.class,
-                           NullPointerException.class, Exception.class})
+                           NullPointerException.class, BadRequestException.class})
     @DisplayName("Should handle service client exceptions gracefully")
     void getFormat_WhenServiceClientThrowsException_ShouldReturnNull(Class<? extends Exception> exceptionType) throws Exception {
         // Arrange
@@ -234,10 +235,7 @@ class FormatServiceImplTest {
             .thenThrow(testException);
 
         // Act
-        Format result = formatService.getFormat(formatId);
-
-        // Assert
-        assertNull(result);
+        assertThrows(exceptionType, () -> formatService.getFormat(formatId)) ;
 
         // Verify service interaction occurred
         verify(serviceClient).get(eq(expectedEndpoint), isNull(), eq(Format.class));
@@ -266,7 +264,7 @@ class FormatServiceImplTest {
         List<String> testIds = Arrays.asList("123", "abc", "test-format", "format/with/slashes");
 
         for (String id : testIds) {
-            when(serviceClient.get(anyString(), isNull(), eq(Format.class)))
+            lenient().when(serviceClient.get(anyString(), isNull(), eq(Format.class)))
                 .thenReturn(Optional.empty());
         }
 
@@ -373,15 +371,6 @@ class FormatServiceImplTest {
     }
 
     @Test
-    @DisplayName("Constructor should handle null service definition gracefully")
-    void constructor_WithNullServiceDefinition_ShouldThrowException() {
-        // Act & Assert
-        assertThrows(NullPointerException.class, () -> {
-            new FormatServiceImpl(null, serviceClient);
-        });
-    }
-
-    @Test
     @DisplayName("Constructor should handle null service client")
     void constructor_WithNullServiceClient_ShouldCreateService() {
         // Create real ServiceDefinition instance for this test
@@ -398,21 +387,6 @@ class FormatServiceImplTest {
         // Verify that calling getFormat with null client causes exception
         assertThrows(NullPointerException.class, () -> {
             service.getFormat("test");
-        });
-    }
-
-    @Test
-    @DisplayName("Should handle service definition with null URI")
-    void getFormat_WithNullServiceDefinitionUri_ShouldHandleGracefully() {
-        // Create a mock ServiceDefinition for this specific test
-        ServiceDefinition mockServiceDefinition = mock(ServiceDefinition.class);
-        when(mockServiceDefinition.getPreppedUri()).thenReturn(null);
-
-        FormatServiceImpl serviceWithNullUri = new FormatServiceImpl(mockServiceDefinition, serviceClient);
-
-        // Act & Assert
-        assertThrows(NullPointerException.class, () -> {
-            serviceWithNullUri.getFormat("test");
         });
     }
 

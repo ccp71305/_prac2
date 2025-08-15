@@ -22,6 +22,8 @@ import java.util.List;
 public class Country {
 	private Integer id;
 	private String standardName;
+
+	@Builder.Default
 	private List<CountryIdentifier> identifiers = new ArrayList<CountryIdentifier>();
 	private String status;
 }

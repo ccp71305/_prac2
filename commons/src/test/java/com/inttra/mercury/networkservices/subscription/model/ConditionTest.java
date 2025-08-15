@@ -125,8 +125,8 @@ class ConditionTest {
         String jsonWithUnknownProperty = """
                 {
                     "targetType": "CARRIER",
-                    "operator": "EQUALS",
-                    "valueType": "STRING",
+                    "operator": "EQ",
+                    "valueType": "NAME",
                     "values": ["MSC"],
                     "unknownProperty": "this should be ignored",
                     "extraField": {"nested": "value"}
@@ -158,9 +158,9 @@ class ConditionTest {
                 .build();
 
         Condition condition2 = Condition.builder()
-                .targetType(TargetType.BOOKING_OFFICE)
+                .targetType(TargetType.BOOKING_STATE)
                 .operator(Operator.EQ)
-                .valueType(ValueType.COUNTRY_CODE)
+                .valueType(ValueType.BOOKING_STATE)
                 .values(values)
                 .build();
 

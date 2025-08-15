@@ -73,11 +73,9 @@ class GeographyServiceImplTest {
         lenient().when(environment.metrics()).thenReturn(mock(MetricRegistry.class));
 
         // Configure mock service definitions
-        when(mockGeoDefinition.getUri()).thenReturn(TEST_GEO_URI);
         when(mockGeoDefinition.getPreppedUri()).thenReturn(TEST_GEO_URI);
-        when(mockPartnerCustomLocationDefinition.getUri()).thenReturn(TEST_PARTNER_LOCATION_URI);
         when(mockPartnerCustomLocationDefinition.getPreppedUri()).thenReturn(TEST_PARTNER_LOCATION_URI);
-        when(mockGeoAliasDefinition.getUri()).thenReturn(TEST_GEO_ALIAS_LOCATION_URI);
+        when(mockGeoAliasDefinition.getPreppedUri()).thenReturn(TEST_GEO_ALIAS_LOCATION_URI);
 
         // Service instance without caching (for unit tests)
         geographyService = new GeographyServiceImpl(
@@ -561,7 +559,7 @@ class GeographyServiceImplTest {
 
         // Then - Verify cache is working
         assertEquals(result1.isPresent(), result2.isPresent());
-        result1.ifPresent(geo1 -> result2.ifPresent(geo2 ->
+        result1.ifPresent(geo1 -> result2.ifPresent(geo2 -> 
             assertEquals(geo1.getUnLocode(), geo2.getUnLocode())
         ));
 

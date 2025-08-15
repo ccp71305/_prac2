@@ -92,7 +92,7 @@ public class FormatServiceImpl implements FormatService {
         } catch (Exception ex) {
             log.error("Error retrieving format with ID: {}. Error: {}", id, ex.getMessage(), ex);
             // Return null as fallback - calling code should handle null response appropriately
-            return null;
+            throw ex;
         }
     }
 }

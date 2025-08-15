@@ -52,7 +52,7 @@ class OptionalValidationsServiceImplTest {
     // For cache testing with Guice injector
     private OptionalValidationsService cachedOptionalValidationsService;
 
-    private static final String BASE_SERVICE_URI = "http://test-optional-validation-service/validations";
+    private static final String BASE_SERVICE_URI = "http://test-optional-validation-service/validations/";
 
     @BeforeEach
     void setUp() {
@@ -72,7 +72,7 @@ class OptionalValidationsServiceImplTest {
         // Service instance with caching enabled (for cache integration tests)
         Injector injector = Guice.createInjector(
                 new LocalCacheModule(environment),
-                NetworkServiceTestModule.forCustomService(mockServiceClient, "optional-validation-service", BASE_SERVICE_URI)
+                NetworkServiceTestModule.forCustomService(mockServiceClient, "optionalvalidation-service", BASE_SERVICE_URI)
         );
 
         cachedOptionalValidationsService = injector.getInstance(OptionalValidationsService.class);
@@ -106,7 +106,7 @@ class OptionalValidationsServiceImplTest {
                 createTestOptionalValidation(moduleType, companyId, "Rule 2")
             );
 
-            String expectedUri = BASE_SERVICE_URI + "/" + moduleType.name() + "/" + companyId;
+            String expectedUri = BASE_SERVICE_URI + moduleType.name() + "/" + companyId;
             when(mockServiceClient.get(eq(expectedUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(expectedValidations));
 
@@ -137,7 +137,7 @@ class OptionalValidationsServiceImplTest {
                 createTestOptionalValidation(moduleType, null, "Global Rule 1")
             );
 
-            String expectedUri = BASE_SERVICE_URI + "/" + moduleType.name();
+            String expectedUri = BASE_SERVICE_URI + moduleType.name();
             when(mockServiceClient.get(eq(expectedUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(expectedValidations));
 
@@ -163,7 +163,7 @@ class OptionalValidationsServiceImplTest {
             // Given
             List<OptionalValidation> expectedValidations = createTestValidationList(moduleType, companyId, expectedValidationCount);
 
-            String expectedUri = BASE_SERVICE_URI + "/" + moduleType.name() + (companyId != null ? ("/" + companyId) : "");
+            String expectedUri = BASE_SERVICE_URI + moduleType.name() + (companyId != null ? ("/" + companyId) : "");
             when(mockServiceClient.get(eq(expectedUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(expectedValidations));
 
@@ -190,7 +190,7 @@ class OptionalValidationsServiceImplTest {
                 createTestOptionalValidation(moduleType, companyId, "Empty Company Rule")
             );
 
-            String expectedUri = BASE_SERVICE_URI + "/" + moduleType.name() + "/" + companyId;
+            String expectedUri = BASE_SERVICE_URI + moduleType.name() + "/" + companyId;
             when(mockServiceClient.get(eq(expectedUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(expectedValidations));
 
@@ -214,7 +214,7 @@ class OptionalValidationsServiceImplTest {
             ModuleType moduleType = ModuleType.Network;
             String companyId = "NO_RESULTS_COMPANY";
 
-            String expectedUri = BASE_SERVICE_URI + "/" + moduleType.name() + "/" + companyId;
+            String expectedUri = BASE_SERVICE_URI + moduleType.name() + "/" + companyId;
             when(mockServiceClient.get(eq(expectedUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.empty());
 
@@ -234,7 +234,7 @@ class OptionalValidationsServiceImplTest {
             ModuleType moduleType = ModuleType.Pipeline;
             String companyId = "EMPTY_RESULTS_COMPANY";
 
-            String expectedUri = BASE_SERVICE_URI + "/" + moduleType.name() + "/" + companyId;
+            String expectedUri = BASE_SERVICE_URI + moduleType.name() + "/" + companyId;
             when(mockServiceClient.get(eq(expectedUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(Collections.emptyList()));
 
@@ -254,7 +254,7 @@ class OptionalValidationsServiceImplTest {
             String companyId = "LARGE_COMPANY";
             List<OptionalValidation> largeValidationList = createLargeValidationList(moduleType, companyId, 100);
 
-            String expectedUri = BASE_SERVICE_URI + "/" + moduleType.name() + "/" + companyId;
+            String expectedUri = BASE_SERVICE_URI + moduleType.name() + "/" + companyId;
             when(mockServiceClient.get(eq(expectedUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(largeValidationList));
 
@@ -304,7 +304,7 @@ class OptionalValidationsServiceImplTest {
                 .validationType("error")
                 .build();
 
-            String expectedUri = BASE_SERVICE_URI + "/" + moduleType.name() + "/" + companyId;
+            String expectedUri = BASE_SERVICE_URI + moduleType.name() + "/" + companyId;
             when(mockServiceClient.get(eq(expectedUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(Collections.singletonList(complexValidation)));
 
@@ -394,7 +394,7 @@ class OptionalValidationsServiceImplTest {
                 .validationType("warning")
                 .build();
 
-            String expectedUri = BASE_SERVICE_URI + "/" + moduleType.name() + "/" + companyId;
+            String expectedUri = BASE_SERVICE_URI + moduleType.name() + "/" + companyId;
             when(mockServiceClient.get(eq(expectedUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(Collections.singletonList(rateValidation)));
 
@@ -441,7 +441,7 @@ class OptionalValidationsServiceImplTest {
                 createTestOptionalValidation(bookingModule, bookingCompany, "Booking Rule 2")
             );
 
-            String bookingUri = BASE_SERVICE_URI + "/" + bookingModule.name() + "/" + bookingCompany;
+            String bookingUri = BASE_SERVICE_URI + bookingModule.name() + "/" + bookingCompany;
             when(mockServiceClient.get(eq(bookingUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(bookingValidations));
 
@@ -451,7 +451,7 @@ class OptionalValidationsServiceImplTest {
                 createTestOptionalValidation(txReportModule, null, "Global TxReport Rule")
             );
 
-            String txReportUri = BASE_SERVICE_URI + "/" + txReportModule.name();
+            String txReportUri = BASE_SERVICE_URI + txReportModule.name();
             when(mockServiceClient.get(eq(txReportUri), any(MultivaluedMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(txReportValidations));
 
@@ -491,7 +491,8 @@ class OptionalValidationsServiceImplTest {
                 createTestOptionalValidation(2, moduleType, "Validation 2")
         );
 
-        when(mockServiceClient.get(eq(BASE_SERVICE_URI), any(MultivaluedHashMap.class), any(GenericType.class)))
+        String expectedUri = BASE_SERVICE_URI + moduleType.name() + "/" + inttraCompanyId;
+        when(mockServiceClient.get(eq(expectedUri), any(MultivaluedHashMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(mockValidations));
 
         // When - Make multiple calls using cached service
@@ -508,7 +509,7 @@ class OptionalValidationsServiceImplTest {
         assertEquals(2, result1.size());
 
         // Verify service client was called only once due to caching
-        verify(mockServiceClient, times(1)).get(eq(BASE_SERVICE_URI), any(MultivaluedHashMap.class), any(GenericType.class));
+        verify(mockServiceClient, times(1)).get(eq(expectedUri), any(MultivaluedHashMap.class), any(GenericType.class));
     }
 
     @Test
@@ -523,9 +524,12 @@ class OptionalValidationsServiceImplTest {
         List<OptionalValidation> mockValidations1 = Collections.singletonList(createTestOptionalValidation(1, moduleType1, "Booking Validation"));
         List<OptionalValidation> mockValidations2 = Collections.singletonList(createTestOptionalValidation(2, moduleType2, "BOL Validation"));
 
-        when(mockServiceClient.get(eq(BASE_SERVICE_URI), any(MultivaluedHashMap.class), any(GenericType.class)))
-                .thenReturn(Optional.of(mockValidations1))
-                .thenReturn(Optional.of(mockValidations2));
+        String expectedUri1 = BASE_SERVICE_URI + moduleType1.name() + "/" + companyId1;
+        String expectedUri2 = BASE_SERVICE_URI + moduleType2.name() + "/" + companyId2;
+
+        when(mockServiceClient.get(eq(expectedUri1), any(MultivaluedHashMap.class), any(GenericType.class))).thenReturn(Optional.of(mockValidations1));
+        when(mockServiceClient.get(eq(expectedUri2), any(MultivaluedHashMap.class), any(GenericType.class))).thenReturn(Optional.of(mockValidations2));
+
 
         // When - Call with different parameters using cached service
         List<OptionalValidation> result1 = cachedOptionalValidationsService.getOptionalValidations(moduleType1, companyId1);
@@ -541,7 +545,8 @@ class OptionalValidationsServiceImplTest {
         assertEquals(moduleType2, result2.get(0).getModuleType());
 
         // Each different parameter should cause a separate service call
-        verify(mockServiceClient, times(2)).get(eq(BASE_SERVICE_URI), any(MultivaluedHashMap.class), any(GenericType.class));
+        verify(mockServiceClient, times(1)).get(eq(expectedUri1), any(MultivaluedHashMap.class), any(GenericType.class));
+        verify(mockServiceClient, times(1)).get(eq(expectedUri2), any(MultivaluedHashMap.class), any(GenericType.class));
     }
 
     @Test
@@ -552,8 +557,10 @@ class OptionalValidationsServiceImplTest {
         String inttraCompanyId = "INVALID_COMPANY";
         RuntimeException testException = new RuntimeException("Optional validation service unavailable");
 
+        String bookingUri = BASE_SERVICE_URI + moduleType.name() + "/" + inttraCompanyId;
+
         // First call - simulate service failure
-        when(mockServiceClient.get(eq(BASE_SERVICE_URI), any(MultivaluedHashMap.class), any(GenericType.class)))
+        when(mockServiceClient.get(eq(bookingUri), any(MultivaluedHashMap.class), any(GenericType.class)))
                 .thenThrow(testException);
 
         // When & Then - First call should fail
@@ -563,7 +570,7 @@ class OptionalValidationsServiceImplTest {
         assertThrows(RuntimeException.class, () -> cachedOptionalValidationsService.getOptionalValidations(moduleType, inttraCompanyId));
 
         // Verify service was called twice (failures are not cached)
-        verify(mockServiceClient, times(2)).get(eq(BASE_SERVICE_URI), any(MultivaluedHashMap.class), any(GenericType.class));
+        verify(mockServiceClient, times(2)).get(eq(bookingUri), any(MultivaluedHashMap.class), any(GenericType.class));
     }
 
     @Test
@@ -573,7 +580,8 @@ class OptionalValidationsServiceImplTest {
         ModuleType moduleType = ModuleType.Booking; // Changed from NonExistentModule to valid enum
         String inttraCompanyId = "NONEXISTENT_COMPANY";
 
-        when(mockServiceClient.get(eq(BASE_SERVICE_URI), any(MultivaluedHashMap.class), any(GenericType.class)))
+        String expectedUri = BASE_SERVICE_URI + moduleType.name() + "/" + inttraCompanyId;
+        when(mockServiceClient.get(eq(expectedUri), any(MultivaluedHashMap.class), any(GenericType.class)))
                 .thenReturn(Optional.of(Collections.emptyList()));
 
         // When - Multiple calls using cached service
@@ -588,7 +596,7 @@ class OptionalValidationsServiceImplTest {
         assertEquals(result1, result2);
 
         // Verify service was called only once (empty result was cached)
-        verify(mockServiceClient, times(1)).get(eq(BASE_SERVICE_URI), any(MultivaluedHashMap.class), any(GenericType.class));
+        verify(mockServiceClient, times(1)).get(eq(expectedUri), any(MultivaluedHashMap.class), any(GenericType.class));
     }
 
     // Helper methods to create test data

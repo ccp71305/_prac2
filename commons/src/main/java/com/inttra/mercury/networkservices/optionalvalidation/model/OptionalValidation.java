@@ -31,6 +31,7 @@ public class OptionalValidation {
 
     private Integer version;
 
+    @Builder.Default
     private List<Condition> conditions = new ArrayList<Condition>();
 
     private ConditionOperator conditionOperator;

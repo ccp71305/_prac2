@@ -83,7 +83,7 @@ public class GeographyServiceImpl implements GeographyService {
 
         // Configure alias service URLs - assumes URL ends with /aliases
         aliasByNameUrl = geoAliasDefinition.getPreppedUri();
-        aliasByIdUrl = geoAliasDefinition.getUri().replaceAll("aliases/" +  "$", "");
+        aliasByIdUrl = geoAliasDefinition.getPreppedUri().replaceAll("aliases/" +  "$", "");
     }
 
     /**

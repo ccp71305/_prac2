@@ -70,7 +70,7 @@ class IntegrationProfileServiceImplTest {
         // Service instance with caching enabled (for cache integration tests)
         Injector injector = Guice.createInjector(
                 new LocalCacheModule(environment),
-                NetworkServiceTestModule.forCustomService(mockServiceClient, "integration-profile-service", BASE_SERVICE_URI)
+                NetworkServiceTestModule.forCustomService(mockServiceClient, "integrationprofile-service", BASE_SERVICE_URI)
         );
 
         cachedIntegrationProfileService = injector.getInstance(IntegrationProfileService.class);

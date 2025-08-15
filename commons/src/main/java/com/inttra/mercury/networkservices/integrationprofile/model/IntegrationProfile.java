@@ -4,6 +4,7 @@ package com.inttra.mercury.networkservices.integrationprofile.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.google.common.base.Strings;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -39,9 +40,12 @@ public class IntegrationProfile {
     @JsonIgnore
     public String getEDIId() {
         if(this.integrationProfileAttributes != null) {
-            return this.integrationProfileAttributes.stream().filter(ipAtt -> "ediId".equalsIgnoreCase(ipAtt.getCode()))
+            return this.integrationProfileAttributes.stream()
                     .filter(Objects::nonNull)
-                    .map(IntegrationProfileAttribute::getValue).findFirst().orElse("");
+                    .filter(ipAtt -> "ediId".equalsIgnoreCase(ipAtt.getCode()))
+                    .map(IntegrationProfileAttribute::getValue)
+                    .filter(Objects::nonNull)
+                    .findFirst().orElse("");
         }
         return "";
     }
@@ -49,9 +53,12 @@ public class IntegrationProfile {
     @JsonIgnore
     public String getMFTId() {
         if(this.integrationProfileAttributes != null) {
-            return this.integrationProfileAttributes.stream().filter(ipAtt -> "mftId".equalsIgnoreCase(ipAtt.getCode()))
+            return this.integrationProfileAttributes.stream()
                     .filter(Objects::nonNull)
-                    .map(IntegrationProfileAttribute::getValue).findFirst().orElse("");
+                    .filter(ipAtt -> "mftId".equalsIgnoreCase(ipAtt.getCode()))
+                    .map(IntegrationProfileAttribute::getValue)
+                    .filter(Objects::nonNull)
+                    .findFirst().orElse("");
         }
         return "";
     }
