@@ -1,3 +1,11 @@
+$M2_HOME/bin/mvn clean verify package -pl cloud-sdk-api -am;
+if [[ $PUBLISH == true ]]; then
+  $M2_HOME/bin/mvn deploy:deploy-file -DpomFile=./cloud-sdk-api/flattened_pom.xml -Dfile=cloud-sdk-api/target/cloud-sdk-api-${release}.jar -DrepositoryId=inttra-maven -Durl=https://inttra-ci.dev.e2open.com/maven2;
+fi
+$M2_HOME/bin/mvn clean verify package -pl cloud-sdk-aws -am;
+if [[ $PUBLISH == true ]]; then
+  $M2_HOME/bin/mvn deploy:deploy-file -DpomFile=./cloud-sdk-aws/flattened_pom.xml -Dfile=cloud-sdk-aws/target/cloud-sdk-aws-${release}.jar -DrepositoryId=inttra-maven -Durl=https://inttra-ci.dev.e2open.com/maven2;
+fi
 $M2_HOME/bin/mvn verify package -pl commons -am;
 if [[ $PUBLISH == true ]]; then
   $M2_HOME/bin/mvn deploy:deploy-file -DpomFile=./commons/flattened_pom.xml -Dfile=commons/target/commons-${release}.jar -DrepositoryId=inttra-maven -Durl=https://inttra-ci.dev.e2open.com/maven2;
