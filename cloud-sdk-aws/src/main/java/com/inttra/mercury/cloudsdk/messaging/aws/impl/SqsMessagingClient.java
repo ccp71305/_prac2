@@ -317,7 +317,8 @@ public class SqsMessagingClient<T> implements MessagingClient<T> {
         } else if (e instanceof QueueDoesNotExistException) {
             message = String.format("Queue %s does not exist", queueUrl);
         } else if (e instanceof AwsServiceException) {
-            message = String.format("AWS service error: %s", e.getMessage());
+            final String awsMessage = e.getMessage();
+            message = String.format("AWS service error: %s", (awsMessage == null || awsMessage.isEmpty()) ? null : awsMessage);
         } else if (e instanceof SdkClientException) {
             message = "Client-side error (network/retry issues)";
         } else {
