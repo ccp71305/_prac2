@@ -92,7 +92,7 @@ class LocalCacheProvider {
 
     private Optional<Object> invokeMethodCall(MethodInvocationKeyWrapper keyWrapper) throws Throwable {
         String methodName = keyWrapper.getInterceptorMethodInvocation().getMethod().getName();
-        log.info("Call method with param {}", methodName, keyWrapper.getMethodParamsCacheKey());
+        log.info("Call method with param {}, {}", methodName, keyWrapper.getMethodParamsCacheKey());
         MethodInvocation methodInvocation = keyWrapper.getInterceptorMethodInvocation();
         keyWrapper.dereferenceMethodInvocation();
         Object result = methodInvocation.proceed();
@@ -113,6 +113,6 @@ class LocalCacheProvider {
 
     public Object getIfPresent(String cacheName, MethodInvocationKeyWrapper keyWrapper) {
         Optional<Object> value = getCache(cacheName).getIfPresent(keyWrapper);
-        return value != null? value.orElse(null) : null;
+        return value.isPresent() ? value.orElse(null) : null;
     }
 }

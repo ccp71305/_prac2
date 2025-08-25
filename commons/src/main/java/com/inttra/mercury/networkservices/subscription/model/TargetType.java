@@ -1,0 +1,26 @@
+package com.inttra.mercury.networkservices.subscription.model;
+
+
+public enum TargetType {
+    CARGO_TYPE,
+    PLACE_OF_RECEIPT,
+    PORT_OF_LOAD,
+    BOOKING_OFFICE,
+    BOOKERS_LOCATION,
+    SHIPPER,
+    BOOKER,
+    NOTIFY_PARTY,
+    CONTEXT_CODE,
+    PORT_PAIR_COMBINATION,
+    BOOKING_STATE,
+    IS_DGS_BOOKING,
+    BOOKING_SOURCE,
+    TRANSACTION_PARTY,
+    TRANSACTION_PARTY_WO_4F,
+    BOOKING_ORIGINATED_CHANNEL,
+    CARRIER,
+    REQUESTER,
+    IDP_PROVIDER,
+    EVENT_CODE,
+    COMPANY_LOCATION;
+}

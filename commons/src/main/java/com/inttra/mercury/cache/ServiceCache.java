@@ -25,10 +25,8 @@ public class ServiceCache<K,V> {
 
   public Optional<V> getValue(final K key) {
     try {
-      log.info("Getting value from {} by key {}", cacheName, key);
       return cache.get(key);
     } catch (ExecutionException e) {
-      log.warn("Cannot get value.", e);
       throw new RuntimeException("Cannot get value.", e);
     }
   }

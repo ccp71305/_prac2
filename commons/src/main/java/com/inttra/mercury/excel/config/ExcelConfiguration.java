@@ -18,7 +18,9 @@ public class ExcelConfiguration {
     @NotNull
     private String tempFileStorageLocation;
 
+    @Builder.Default
     private int deleteTempFileAfterIntervalInSeconds = 600;
 
+    @Builder.Default
     private int tempFileProcessorInvocationInMinutes = 60;
 }
