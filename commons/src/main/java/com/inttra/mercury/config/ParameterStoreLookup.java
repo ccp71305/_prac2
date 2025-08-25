@@ -2,6 +2,7 @@ package com.inttra.mercury.config;
 
 import com.inttra.mercury.cloudsdk.aws.config.AwsCredentialsProviderWrapper;
 import com.inttra.mercury.cloudsdk.aws.config.AwsRegionWrapper;
+import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameter;
 import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameterStore;
 import com.inttra.mercury.cloudsdk.paramstore.config.AwsParameterStoreConfig;
 import com.inttra.mercury.cloudsdk.paramstore.factory.ParameterStoreClientFactory;
@@ -10,8 +11,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.lookup.StringLookup;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
-
-import java.util.Objects;
 
 /**
  * Lookup implementation for retrieving values from AWS Parameter Store.
@@ -68,7 +67,7 @@ public class ParameterStoreLookup implements StringLookup {
         }
         
         return parameterStore.getParameter(parameterName)
-            .map(Objects::toString)
+            .map(CloudParameter::getValue)
             .orElseThrow(() -> new RuntimeException(
                 String.format("No value found for parameter: %s", parameterName)));
     }

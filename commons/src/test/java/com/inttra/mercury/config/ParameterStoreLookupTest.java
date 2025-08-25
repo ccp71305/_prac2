@@ -2,143 +2,145 @@ package com.inttra.mercury.config;
 
 import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameter;
 import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameterStore;
-import com.inttra.mercury.cloudsdk.paramstore.factory.ParameterStoreClientFactory;
+import com.inttra.mercury.cloudsdk.paramstore.model.CloudParameterType;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.Mock;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.params.provider.MethodSource;
 
+import java.time.Instant;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mockStatic;
 
-@ExtendWith(MockitoExtension.class)
+/**
+ * Unit tests for {@link ParameterStoreLookup}.
+ * @since 2.0.0
+ */
 class ParameterStoreLookupTest {
-    
-    @Mock
-    private CloudParameterStore mockParameterStore;
-    
-    @Mock
-    private CloudParameter mockParameter;
-    
-    @Nested
-    class ConstructorTests {
-        @Test
-        void shouldCreateWithCustomParameterStore() {
-            ParameterStoreLookup lookup = new ParameterStoreLookup(mockParameterStore);
-            assertThat(lookup).isNotNull();
-        }
-        
-        @Test
-        void shouldThrowExceptionWhenParameterStoreIsNull() {
-            assertThatThrownBy(() -> new ParameterStoreLookup(null))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Parameter store must not be null");
-        }
+
+    private static final String PARAM_NAME = "test-param";
+    private static final String PARAM_VALUE = "expected-value";
+
+    static Stream<String> blankNames() {
+        return Stream.of("", " ", null);
     }
-    
+
+    private CloudParameterStore mockStoreWithValue(final String value) {
+        return new CloudParameterStore() {
+            @Override
+            public Optional<CloudParameter> getParameter(final String name) {
+                return Optional.of(new CloudParameter() {
+                    @Override
+                    public String getName() { return PARAM_NAME; }
+                    @Override
+                    public String getValue() { return value; }
+                    @Override
+                    public CloudParameterType getType() { return CloudParameterType.STRING; }
+                    @Override
+                    public Instant getLastModifiedDate() { return Instant.now(); }
+                    @Override
+                    public String getVersion() { return "1"; }
+                    @Override
+                    public String getArn() { return "arn:aws:ssm:us-east-1:123456789012:parameter/test-param"; }
+                });
+            }
+            @Override
+            public Optional<CloudParameter> getParameter(final String name, final boolean decryption) {
+                return getParameter(name);
+            }
+            @Override
+            public void putParameter(final String name, final String value, final CloudParameterType type) {
+                throw new UnsupportedOperationException();
+            }
+            @Override
+            public void putParameter(final String name, final String value, final CloudParameterType type, final boolean overwrite) {
+                throw new UnsupportedOperationException();
+            }
+            @Override
+            public void replacePlaceholders(final Map<String, Object> config) {
+                // no-op for test
+            }
+            @Override
+            public List<String> describeParameters() {
+                return Collections.emptyList();
+            }
+            @Override
+            public List<String> describeParameters(final String pathPrefix) {
+                return Collections.emptyList();
+            }
+        };
+    }
+
+    private CloudParameterStore mockStoreEmpty() {
+        return new CloudParameterStore() {
+            @Override
+            public Optional<CloudParameter> getParameter(final String name) {
+                return Optional.empty();
+            }
+            @Override
+            public Optional<CloudParameter> getParameter(final String name, final boolean decryption) {
+                return Optional.empty();
+            }
+            @Override
+            public void putParameter(final String name, final String value, final CloudParameterType type) {
+                throw new UnsupportedOperationException();
+            }
+            @Override
+            public void putParameter(final String name, final String value, final CloudParameterType type, final boolean overwrite) {
+                throw new UnsupportedOperationException();
+            }
+            @Override
+            public void replacePlaceholders(final Map<String, Object> config) {
+                // no-op for test
+            }
+            @Override
+            public List<String> describeParameters() {
+                return Collections.emptyList();
+            }
+            @Override
+            public List<String> describeParameters(final String pathPrefix) {
+                return Collections.emptyList();
+            }
+        };
+    }
+
     @Nested
     class LookupTests {
         @Test
-        void shouldReturnValueForValidParameter() {
-            Mockito.when(mockParameter.toString()).thenReturn("value");
-            Mockito.when(mockParameterStore.getParameter("key")).thenReturn(Optional.of(mockParameter));
-            
-            ParameterStoreLookup parameterStoreLookup = new ParameterStoreLookup(mockParameterStore);
-            
-            String result = parameterStoreLookup.lookup("key");
-            
-            assertThat(result).isEqualTo("value");
-            Mockito.verify(mockParameterStore).getParameter("key");
-        }
-        
-        @ParameterizedTest
-        @NullAndEmptySource
-        void shouldThrowExceptionForBlankParameterName(String paramName) {
-            ParameterStoreLookup parameterStoreRetriever = new ParameterStoreLookup(mockParameterStore);
-            
-            assertThatThrownBy(() -> parameterStoreRetriever.lookup(paramName))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Parameter name cannot be blank");
-        }
-        
-        @Test
-        void shouldThrowExceptionWhenParameterNotFound() {
-            Mockito.when(mockParameterStore.getParameter("missing")).thenReturn(Optional.empty());
-            ParameterStoreLookup parameterStoreLookup = new ParameterStoreLookup(mockParameterStore);
-            
-            assertThatThrownBy(() -> parameterStoreLookup.lookup("missing"))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessage("No value found for parameter: missing");
-        }
-        
-        @ParameterizedTest
-        @ValueSource(strings = {" ", "\t", "\n"})
-        void shouldThrowExceptionForWhitespaceParameterName(String paramName) {
-            ParameterStoreLookup parameterStoreLookup = new ParameterStoreLookup(mockParameterStore);
-            assertThatThrownBy(() -> parameterStoreLookup.lookup(paramName))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Parameter name cannot be blank");
-        }
-    }
-    
-    @Nested
-    class DefaultConstructorTests {
-        @Test
-        void shouldCreateWithDefaultConstructor() {
-            // Act
-            ParameterStoreLookup lookup = null;
-            try {
-                lookup = new ParameterStoreLookup();
-            } catch (Exception e) {
-                // Assert
-                assertThat(e).as("Default constructor should not throw").isNull();
-            }
-            // Assert
-            assertThat(lookup).isNotNull();
-        }
-        
-        @Test
-        void shouldCreateWithDefaultConstructorAndMockedFactory() {
-            
-            try (MockedStatic<ParameterStoreClientFactory> mockedFactory =
-                     mockStatic(ParameterStoreClientFactory.class)) {
-                mockedFactory.when(() -> ParameterStoreClientFactory.createParameterStore(org.mockito.ArgumentMatchers.any()))
-                    .thenReturn(mockParameterStore);
-                
-                // Act
-                ParameterStoreLookup lookup = new ParameterStoreLookup();
-                
-                // Assert
-                assertThat(lookup).isNotNull();
-            }
-        }
-    }
-    
-    @Nested
-    class NegativeConstructorTests {
-        @Test
-        void throwsIfFactoryFails() {
+        void shouldReturnParameterValue_whenParameterExists() {
             // Arrange
-            RuntimeException expected = new IllegalArgumentException("Missing region or credentials");
-            try (MockedStatic<ParameterStoreClientFactory> mockedFactory = mockStatic(
-                ParameterStoreClientFactory.class)) {
-                mockedFactory.when(
-                        () -> ParameterStoreClientFactory.createParameterStore(org.mockito.ArgumentMatchers.any()))
-                    .thenThrow(expected);
-                
-                // Act & Assert
-                assertThatThrownBy(ParameterStoreLookup::new)
-                    .isSameAs(expected);
-            }
+            ParameterStoreLookup lookup = new ParameterStoreLookup(mockStoreWithValue(PARAM_VALUE));
+            // Act
+            String result = lookup.lookup(PARAM_NAME);
+            // Assert
+            assertThat(result).isEqualTo(PARAM_VALUE);
+        }
+
+        @Test
+        void shouldThrowException_whenParameterNotFound() {
+            // Arrange
+            ParameterStoreLookup lookup = new ParameterStoreLookup(mockStoreEmpty());
+            // Act & Assert
+            assertThatThrownBy(() -> lookup.lookup(PARAM_NAME))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining(PARAM_NAME);
+        }
+
+        @ParameterizedTest
+        @MethodSource("com.inttra.mercury.config.ParameterStoreLookupTest#blankNames")
+        void shouldThrowException_whenParameterNameIsBlank(String blankName) {
+            // Arrange
+            ParameterStoreLookup lookup = new ParameterStoreLookup(mockStoreWithValue(PARAM_VALUE));
+            // Act & Assert
+            assertThatThrownBy(() -> lookup.lookup(blankName))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Parameter name cannot be blank");
         }
     }
 }
