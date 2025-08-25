@@ -2,30 +2,28 @@ package com.inttra.mercury.cloudsdk.paramstore.impl;
 
 import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameter;
 import com.inttra.mercury.cloudsdk.paramstore.api.CloudParameterStore;
+import com.inttra.mercury.cloudsdk.paramstore.exception.ParameterStoreException;
 import com.inttra.mercury.cloudsdk.paramstore.model.CloudParameterType;
 import com.inttra.mercury.cloudsdk.paramstore.transform.ParameterTransformation;
 import com.inttra.mercury.cloudsdk.paramstore.transform.impl.SsmParameterTransformation;
-import com.inttra.mercury.cloudsdk.paramstore.exception.ParameterStoreException;
-
 import lombok.extern.slf4j.Slf4j;
-
 import software.amazon.awssdk.services.ssm.SsmClient;
-import software.amazon.awssdk.services.ssm.model.GetParameterRequest;
-import software.amazon.awssdk.services.ssm.model.GetParameterResponse;
-import software.amazon.awssdk.services.ssm.model.ParameterNotFoundException;
-import software.amazon.awssdk.services.ssm.model.PutParameterRequest;
-import software.amazon.awssdk.services.ssm.model.SsmException;
 import software.amazon.awssdk.services.ssm.model.DescribeParametersRequest;
 import software.amazon.awssdk.services.ssm.model.DescribeParametersResponse;
+import software.amazon.awssdk.services.ssm.model.GetParameterRequest;
+import software.amazon.awssdk.services.ssm.model.GetParameterResponse;
 import software.amazon.awssdk.services.ssm.model.ParameterMetadata;
+import software.amazon.awssdk.services.ssm.model.ParameterNotFoundException;
 import software.amazon.awssdk.services.ssm.model.ParameterStringFilter;
+import software.amazon.awssdk.services.ssm.model.PutParameterRequest;
+import software.amazon.awssdk.services.ssm.model.SsmException;
 
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.Optional;
+import java.util.regex.Matcher;
 
 /**
  * Implementation of CloudParameterStore interface for AWS Systems Manager Parameter Store.
@@ -62,7 +60,7 @@ public class SsmCloudParameterStore implements CloudParameterStore {
     @Override
     public Optional<CloudParameter> getParameter(String name) {
         
-        return getParameter(name, false);
+        return getParameter(name, true);
     }
     
     /**

@@ -105,12 +105,12 @@ class PartitionKeyOnlyRepositoryIT extends BaseDynamoIT {
             // Arrange
             final PartitionKeyOnlyTestEntity entity = new PartitionKeyOnlyTestEntity("pk-saveifnotexist", "data-saveifnotexist");
             final DefaultPartitionKey<String> id = partitionKey(entity.getPk());
-            
+            // Ensure clean state
+            repository.deleteById(id);
             // Act
             final Optional<PartitionKeyOnlyTestEntity> before = repository.findById(id);
             final PartitionKeyOnlyTestEntity saved = repository.saveIfNotExist(entity);
             final Optional<PartitionKeyOnlyTestEntity> after = repository.findById(id);
-            
             // Assert
             assertThat(before).isEmpty();
             assertThat(saved)
