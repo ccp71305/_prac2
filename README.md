@@ -151,5 +151,13 @@ This module provides an implementation for reporting application metrics to an e
 2. Register `ObservabilityMetricsReporter` with your application's `MetricRegistry`.
 3. Metrics will be periodically sent to the configured observability endpoint using `ExternalServiceSSLClient`.
 
+### Commons v1.0.4-SNAPSHOT
+This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
+This branch is not yet merged to the main branch.
+This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
+Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
+
+Changes in this version are: 
+1. Updated StorageClient::generatePresignedUrl to accept filename as a parameter.
 ---
 

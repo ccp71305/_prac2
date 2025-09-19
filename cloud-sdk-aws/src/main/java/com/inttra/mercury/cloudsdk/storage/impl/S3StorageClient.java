@@ -1,15 +1,39 @@
 package com.inttra.mercury.cloudsdk.storage.impl;
 
-import com.inttra.mercury.cloudsdk.storage.exception.S3OperationException;
 import com.inttra.mercury.cloudsdk.storage.api.StorageClient;
 import com.inttra.mercury.cloudsdk.storage.api.StorageObject;
+import com.inttra.mercury.cloudsdk.storage.exception.S3OperationException;
+import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.core.sync.ResponseTransformer;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.*;
+import software.amazon.awssdk.services.s3.model.Bucket;
+import software.amazon.awssdk.services.s3.model.BucketAlreadyExistsException;
+import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
+import software.amazon.awssdk.services.s3.model.CopyObjectResponse;
+import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
+import software.amazon.awssdk.services.s3.model.DeleteBucketRequest;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.DeleteObjectResponse;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
+import software.amazon.awssdk.services.s3.model.HeadBucketResponse;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
+import software.amazon.awssdk.services.s3.model.ListBucketsResponse;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectResponse;
+import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.S3Object;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
@@ -24,7 +48,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * The client implementation encapsulates the AWS S3 SDK client and provides a simplified interface 
@@ -37,6 +60,7 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
     private final S3Client s3Client;
     // max number of objects returned by S3 API
     private static final int MAX_KEYS_PER_REQUEST = 1000;
+    private static final String RESPONSE_CONTENT_DISPOSITION = "response-content-disposition";
     
     public S3StorageClient(S3Client s3Client) {
         super();
@@ -764,22 +788,28 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
     
     
     /**
-     * Generates a pre-signed URL for accessing an object in the specified bucket for a limited time.
+     * Generates a pre-signed URL for accessing an object in the specified S3 bucket.
+     * The pre-signed URL allows temporary access to the object without requiring authentication.
      *
-     * @param bucketName the name of the bucket containing the object
+     * @param bucketName the name of the S3 bucket containing the object
+     *                   (must not be null or empty)
      * @param key the key of the object for which the pre-signed URL is being generated
+     *            (must not be null or empty)
      * @param expiration the duration until the pre-signed URL expires
+     *                   (must not be null)
+     * @param fileName the name of the file to be included in the `Content-Disposition` header
+     *                 (can be null or empty)
      * @return a string representation of the pre-signed URL
      * @throws IllegalArgumentException if any of the parameters are invalid
      * @throws SdkClientException if there is an AWS SDK client error
      * @throws RuntimeException for unexpected errors during the process
      */
     @Override
-    public String generatePresignedUrl(String bucketName, String key, Duration expiration) {
+    public String generatePresignedUrl(String bucketName, String key, Duration expiration, String fileName) {
         validatePresignedUrlParameters(bucketName, key, expiration);
         
         try {
-            URL presignedUrl = createPresignedUrl(bucketName, key, expiration);
+            URL presignedUrl = createPresignedUrl(bucketName, key, expiration, fileName);
             log.info("Pre-signed URL generated: {}", presignedUrl);
             return presignedUrl.toString();
             
@@ -792,14 +822,18 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
         }
     }
     
-    private URL createPresignedUrl(String bucketName, String key, Duration expiration) {
-        GetObjectRequest getObjectRequest = GetObjectRequest.builder()
+    private URL createPresignedUrl(String bucketName, String key, Duration expiration, String fileName) {
+        GetObjectRequest.Builder getObjectRequestBuilder = GetObjectRequest.builder()
             .bucket(bucketName)
-            .key(key)
-            .build();
+            .key(key);
+        
+        if (fileName != null && !fileName.isEmpty()) {
+            getObjectRequestBuilder.overrideConfiguration(
+                b -> b.putHeader(RESPONSE_CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\""));
+        }
         
         GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
-            .getObjectRequest(getObjectRequest)
+            .getObjectRequest(getObjectRequestBuilder.build())
             .signatureDuration(expiration)
             .build();
         
