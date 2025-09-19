@@ -30,5 +30,5 @@ public interface StorageClient {
     boolean copyObject(String srcBucket, String srcFileName, String dstBucket, String dstFileName);
     
     // Pre-signed URL operations
-    String generatePresignedUrl(String bucketName, String key, Duration expiration);
+    String generatePresignedUrl(String bucketName, String key, Duration expiration, String fileName);
 }
