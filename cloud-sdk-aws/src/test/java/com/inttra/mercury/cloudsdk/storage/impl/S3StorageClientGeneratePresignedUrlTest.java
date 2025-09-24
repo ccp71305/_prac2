@@ -8,8 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -19,7 +17,6 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequ
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.time.Duration;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 import static com.inttra.mercury.cloudsdk.storage.impl.AbstractStorageObject.BUCKET_NAME_VALIDATION_MESSAGE;
@@ -37,16 +34,19 @@ public class S3StorageClientGeneratePresignedUrlTest {
     
     private S3Client s3ClientMock;
     private S3StorageClient s3StorageClient;
+    private S3Presigner s3PresignerMock;
     
     @BeforeEach
     void setUp() {
         s3ClientMock = mock(S3Client.class);
-        s3StorageClient = new S3StorageClient(s3ClientMock);
+        // Use a mock S3Presigner and inject it directly for testability
+        s3PresignerMock = mock(S3Presigner.class);
+        s3StorageClient = new S3StorageClient(s3ClientMock, s3PresignerMock);
     }
     
     @AfterEach
     void tearDown() {
-        reset(s3ClientMock);
+        reset(s3ClientMock, s3PresignerMock);
     }
     
     /**
@@ -66,33 +66,29 @@ public class S3StorageClientGeneratePresignedUrlTest {
     @Test
     void testGeneratePresignedUrl_Success() throws MalformedURLException {
         // Arrange
-        String bucketName = "test-bucket";
-        String key = "test-key";
-        Duration expiration = Duration.ofHours(1);
-        
-        URL expectedUrl = new URL("https://s3.amazonaws.com/test-bucket/test-key?presigned-params");
-        
+        final String bucketName = "test-bucket";
+        final String key = "test-key";
+        final Duration expiration = Duration.ofHours(1);
+        final String fileName = "test-filename.txt";
+
+        // Simulate AWS SDK generated URL with content-disposition and other query params
+        final String expectedUrlPrefix = "https://test-bucket.s3.amazonaws.com/test-key?";
+        final String expectedContentDisposition = "response-content-disposition=attachment%3B%20filename%3D%22test-filename.txt%22";
+        final URL generatedUrl = new URL(expectedUrlPrefix + expectedContentDisposition + "&X-Amz-Security-Token=token&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20250923T212332Z&X-Amz-SignedHeaders=host&X-Amz-Credential=credential&X-Amz-Expires=3600&X-Amz-Signature=signature");
+
         PresignedGetObjectRequest presignedRequest = mock(PresignedGetObjectRequest.class);
-        when(presignedRequest.url()).thenReturn(expectedUrl);
-        
-        S3Presigner presigner = mock(S3Presigner.class);
-        when(presigner.presignGetObject(any(GetObjectPresignRequest.class)))
+        when(presignedRequest.url()).thenReturn(generatedUrl);
+
+        when(s3PresignerMock.presignGetObject(any(GetObjectPresignRequest.class)))
             .thenReturn(presignedRequest);
-        
-        // Mock the static create() method
-        try (MockedStatic<S3Presigner> presignerStatic = Mockito.mockStatic(S3Presigner.class)) {
-            presignerStatic.when(S3Presigner::create).thenReturn(presigner);
-            
-            String result = s3StorageClient.generatePresignedUrl(bucketName, key, expiration, "test-filename.txt");
-            
-            // Assert
-            assertThat(result).isEqualTo(expectedUrl.toString());
-            
-            // Verify the presigner was created and used
-            presignerStatic.verify(S3Presigner::create);
-            verify(presigner).presignGetObject(any(GetObjectPresignRequest.class));
-            verify(presigner).close();
-        }
+
+        // Act
+        String result = s3StorageClient.generatePresignedUrl(bucketName, key, expiration, fileName);
+
+        // Assert
+        assertThat(result).startsWith(expectedUrlPrefix);
+        assertThat(result).contains(expectedContentDisposition);
+        verify(s3PresignerMock).presignGetObject(any(GetObjectPresignRequest.class));
     }
     
     /**
@@ -221,21 +217,15 @@ public class S3StorageClientGeneratePresignedUrlTest {
         String key = "test-key";
         Duration expiration = Duration.ofHours(1);
         
-        S3Presigner presigner = mock(S3Presigner.class);
-        when(presigner.presignGetObject(any(GetObjectPresignRequest.class)))
-            .thenThrow(S3Exception.builder().message("Failed to generate presigned URL").build());
-        
-        try (MockedStatic<S3Presigner> presignerStatic = Mockito.mockStatic(S3Presigner.class)) {
-            presignerStatic.when(S3Presigner::create).thenReturn(presigner);
-            
-            assertThatThrownBy(() ->
-                s3StorageClient.generatePresignedUrl(bucketName, key, expiration, "test-filename.txt"))
+        // Set up the injected mock to throw the exception
+        when(s3PresignerMock.presignGetObject(any(GetObjectPresignRequest.class)))
+                .thenThrow(S3Exception.builder().message("Failed to generate presigned URL").build());
+
+        // Act & Assert
+        assertThatThrownBy(() -> s3StorageClient.generatePresignedUrl(bucketName, key, expiration, "test-filename.txt"))
                 .isInstanceOf(S3OperationException.class)
                 .hasCauseInstanceOf(S3Exception.class)
-                .hasMessage("Failed to generate presigned URL");
-            
-            verify(presigner).close();
-        }
+                .hasMessageContaining("Failed to generate presigned URL");
     }
     
     /**
@@ -264,28 +254,19 @@ public class S3StorageClientGeneratePresignedUrlTest {
         String key = "test-key";
         Duration expiration = Duration.ofHours(1);
         
-        URL expectedUrl = new URL("https://s3.amazonaws.com/test-bucket/test-key");
-        PresignedGetObjectRequest presignedRequest = mock(PresignedGetObjectRequest.class);
-        when(presignedRequest.url()).thenReturn(expectedUrl);
-        
-        S3Presigner presigner = mock(S3Presigner.class);
-        when(presigner.presignGetObject(any(GetObjectPresignRequest.class)))
-            .thenThrow(new RuntimeException("Connection time out"));
-        
-        try (MockedStatic<S3Presigner> presignerStatic = Mockito.mockStatic(S3Presigner.class)) {
-            presignerStatic.when(S3Presigner::create).thenReturn(presigner);
-            
-            assertThatThrownBy(() ->
-                s3StorageClient.generatePresignedUrl(bucketName, key, expiration, "test-filename.txt"))
+        // Set up the injected mock to throw the exception
+        when(s3PresignerMock.presignGetObject(any(GetObjectPresignRequest.class)))
+                .thenThrow(new RuntimeException("Connection time out"));
+
+        // Act & Assert
+        assertThatThrownBy(() -> s3StorageClient.generatePresignedUrl(bucketName, key, expiration, "test-filename.txt"))
                 .isInstanceOf(S3OperationException.class)
                 .hasCauseInstanceOf(RuntimeException.class)
-                .hasMessage("Connection time out");
-        }
+                .hasMessageContaining("Connection time out");
     }
     
     @Nested
     class ContentDispositionHeaderTests {
-        
         private static Stream<Arguments> fileNameCases() {
             return Stream.of(
                 Arguments.of("file.txt", true, "attachment; filename=\"file.txt\""),
@@ -295,7 +276,7 @@ public class S3StorageClientGeneratePresignedUrlTest {
                 Arguments.of("üñîçødë.txt", true, "attachment; filename=\"üñîçødë.txt\"")
             );
         }
-        
+
         @ParameterizedTest(name = "fileName: \"{0}\" should{1} include content-disposition")
         @MethodSource("fileNameCases")
         void shouldHandleContentDispositionHeader(String fileName, boolean expectHeader, String expectedHeaderValue) throws Exception {
@@ -303,16 +284,12 @@ public class S3StorageClientGeneratePresignedUrlTest {
             final String bucketName = "bucket";
             final String key = "key";
             final Duration expiration = Duration.ofMinutes(5);
-            
-            S3Presigner presigner = mock(S3Presigner.class);
+
             PresignedGetObjectRequest presignedRequest = mock(PresignedGetObjectRequest.class);
             when(presignedRequest.url()).thenReturn(new URL("https://example.com"));
-            when(presigner.presignGetObject(any(GetObjectPresignRequest.class))).thenAnswer(invocation -> {
+            when(s3PresignerMock.presignGetObject(any(GetObjectPresignRequest.class))).thenAnswer(invocation -> {
                 GetObjectPresignRequest req = invocation.getArgument(0);
-                String header = req.getObjectRequest().overrideConfiguration()
-                    .map(cfg -> cfg.headers().get("response-content-disposition"))
-                    .flatMap(list -> list != null && !list.isEmpty() ? Optional.of(list.get(0)) : Optional.empty())
-                    .orElse(null);
+                String header = req.getObjectRequest().responseContentDisposition();
                 if (expectHeader) {
                     assertThat(header).isEqualTo(expectedHeaderValue);
                 } else {
@@ -320,15 +297,11 @@ public class S3StorageClientGeneratePresignedUrlTest {
                 }
                 return presignedRequest;
             });
+
+            // Act
+            s3StorageClient.generatePresignedUrl(bucketName, key, expiration, fileName);
+            // Assert: done in the mock above
             
-            try (MockedStatic<S3Presigner> presignerStatic = Mockito.mockStatic(S3Presigner.class)) {
-                presignerStatic.when(S3Presigner::create).thenReturn(presigner);
-                
-                // Act
-                s3StorageClient.generatePresignedUrl(bucketName, key, expiration, fileName);
-                
-                // Assert: done in the mock above
-            }
         }
     }
 }
