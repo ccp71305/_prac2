@@ -3,7 +3,10 @@ package com.inttra.mercury.cloudsdk.storage.impl;
 import com.inttra.mercury.cloudsdk.storage.api.StorageClient;
 import com.inttra.mercury.cloudsdk.storage.api.StorageObject;
 import com.inttra.mercury.cloudsdk.storage.exception.S3OperationException;
+import com.inttra.mercury.cloudsdk.storage.util.StorageConfigConstants;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.auth.credentials.AwsCredentials;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.exception.SdkClientException;
@@ -60,11 +63,52 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
     private final S3Client s3Client;
     // max number of objects returned by S3 API
     private static final int MAX_KEYS_PER_REQUEST = 1000;
-    private static final String RESPONSE_CONTENT_DISPOSITION = "response-content-disposition";
+    private final S3Presigner s3Presigner;
     
-    public S3StorageClient(S3Client s3Client) {
+    /**
+     * Constructs an S3StorageClient using the provided S3Client and a default
+     * S3Presigner.
+     *
+     * @param s3Client the S3 client to use
+     */
+    public S3StorageClient(final S3Client s3Client) {
+        this(s3Client, createPresigner());
+    }
+
+    /**
+     * Constructs an S3StorageClient using the provided S3Client and S3Presigner.
+     * This constructor is primarily intended for testing.
+     *
+     * @param s3Client    the S3 client to use
+     * @param s3Presigner the S3 presigner to use
+     */
+    public S3StorageClient(final S3Client s3Client, final S3Presigner s3Presigner) {
         super();
+        if (s3Client == null) {
+            throw new IllegalArgumentException("s3Client must not be null");
+        }
+        if (s3Presigner == null) {
+            throw new IllegalArgumentException("s3Presigner must not be null");
+        }
         this.s3Client = s3Client;
+        this.s3Presigner = s3Presigner;
+    }
+    
+    protected static S3Presigner createPresigner() {
+        final DefaultCredentialsProvider credentialsProvider = DefaultCredentialsProvider.create();
+        try {
+            final AwsCredentials creds = credentialsProvider.resolveCredentials();
+            log.info("Resolved AWS credentials using provider: {}", credentialsProvider);
+            log.info("Using Access Key ID: {}", creds.accessKeyId());
+        } catch (SdkClientException e) {
+            log.warn("Could not resolve AWS credentials from DefaultCredentialsProvider", e);
+        } catch (Exception e) {
+            log.warn("Unexpected error during AWS credential resolution", e);
+        }
+        return S3Presigner.builder()
+                .region(StorageConfigConstants.DEFAULT_REGION)
+                .credentialsProvider(credentialsProvider)
+                .build();
     }
     
     /**
@@ -828,8 +872,7 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
             .key(key);
         
         if (fileName != null && !fileName.isEmpty()) {
-            getObjectRequestBuilder.overrideConfiguration(
-                b -> b.putHeader(RESPONSE_CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\""));
+            getObjectRequestBuilder.responseContentDisposition("attachment; filename=\"" + fileName + "\"");
         }
         
         GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
@@ -837,9 +880,7 @@ public class S3StorageClient extends AbstractStorageObject implements StorageCli
             .signatureDuration(expiration)
             .build();
         
-        try (S3Presigner presigner = S3Presigner.create()) {
-            return presigner.presignGetObject(presignRequest).url();
-        }
+        return s3Presigner.presignGetObject(presignRequest).url();
     }
 } // EOF
 
