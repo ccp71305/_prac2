@@ -15,6 +15,7 @@ import software.amazon.awssdk.services.sesv2.SesV2Client;
 import software.amazon.awssdk.services.sesv2.SesV2ClientBuilder;
 
 import static com.inttra.mercury.cloudsdk.email.constants.EmailContants.AWS_SES_CONFIG_MUST_NOT_BE_NULL;
+import java.util.List;
 
 /**
  * A utility class for creating and configuring email service clients specific to AWS SES.
@@ -62,6 +63,32 @@ public final class EmailClientFactory {
         
         return new SesEmailServiceImpl(sesClient, templateService, emailTemplatesLoader);
     }
+
+    /**
+     * Creates and configures an SES (Simple Email Service) client for sending emails using AWS SES.
+     * <p>
+     * This method validates the provided AWS SES email configuration, initializes the SES client,
+     * sets up the template service, and loads email templates from the specified files.
+     * If no template files are provided, a default loader is used.
+     * </p>
+     *
+     * @param config        the AWS SES email configuration containing credentials and settings
+     * @param templateFiles a list of template file paths to load; if null or empty, uses default loader
+     * @return an instance of {@link EmailService} configured with SES client, template service, and templates loader
+     * @throws IllegalArgumentException if the configuration is invalid
+     */
+    public static EmailService createSesClient(AwsSesEmailConfig config,
+            List<String> templateFiles) {
+        validateConfig(config);
+
+        log.debug("Creating SES client with provided configuration and list of template files");
+        SesV2Client sesClient = createSesV2Client(config);
+        TemplateService templateService = new HandlebarsTemplateServiceImpl();
+        EmailTemplatesLoader loader =
+                (templateFiles == null || templateFiles.isEmpty()) ? new EmailTemplatesLoader()
+                        : new EmailTemplatesLoader(templateFiles);
+        return new SesEmailServiceImpl(sesClient, templateService, loader);
+    }
     
     /**
      * Creates a default {@link EmailService} instance using pre-configured settings for Amazon SES.
@@ -77,6 +104,23 @@ public final class EmailClientFactory {
             .credentialsProvider(AwsCredentialsProviderWrapper.of(DefaultCredentialsProvider.create())) // Set default credentials provider
             .build();
         return createSesClient(defaultConfig);
+    }
+
+    /**
+     * Creates a default Amazon SES email client using the default AWS region and credentials provider.
+     * Loads the specified list of email template files for use with the client.
+     *
+     * @param templateFiles a list of file paths to email templates to be loaded
+     * @return an instance of {@link EmailService} configured with default SES settings and the provided templates
+     */
+    public static EmailService createDefaultSesClient(List<String> templateFiles) {
+        log.info("Creating SES client with default configuration and List of template files");
+
+        AwsSesEmailConfig defaultConfig = AwsSesEmailConfig.builder()
+                .region(AwsRegionWrapper.of(String.valueOf(Region.US_EAST_1))) // Set a default region
+                .credentialsProvider(AwsCredentialsProviderWrapper.of(DefaultCredentialsProvider.create())) // Set default credentials provider
+                .build();
+        return createSesClient(defaultConfig, templateFiles);
     }
     
     /**

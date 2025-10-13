@@ -168,14 +168,19 @@ Changes in this version are:
 1. Updated StorageClient::generatePresignedUrl to accept filename as a parameter.
 
 ### Commons v1.0.5-SNAPSHOT
+Changes in this version are:
+1. Content Disposition header in Presigned URL should be a query parameter and not a signed header.
+2. S3Presigner is initialized once and re-used to generate presigned URLs so that it does not exhaust 
+ECS Metadata service limits leading to credential resolution.
+
+### Commons v1.0.6-SNAPSHOT
 This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
 This branch is not yet merged to the main branch.
 This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
 Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
 
 Changes in this version are:
-1. Content Disposition header in Presigned URL should be a query parameter and not a signed header.
-2. S3Presigner is initialized once and re-used to generate presigned URLs so that it does not exhaust 
-ECS Metadata service limits leading to credential resolution.
+1. table prefix regex is fixed to account for Inttra table names in DynamoDbClientConfig.
+2. EmailClientFactory now has overloaded factory methods which takes in List<String> of templates
 ---
 
