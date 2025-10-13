@@ -61,7 +61,7 @@ class DynamoDbClientConfigTest {
                 .apiCallTimeout(timeout)
                 .apiCallAttemptTimeout(timeout)
                 .consistentRead(true)
-                .tablePrefix("_prod_")
+                .tablePrefix("inttra2_prod_")
                 .endpointDiscoveryEnabled(true)
                 .billingMode(BillingMode.PROVISIONED)
                 .cacheTtl(Duration.ofMinutes(5))
@@ -86,7 +86,7 @@ class DynamoDbClientConfigTest {
             assertThat(config.getApiCallTimeout()).isEqualTo(timeout);
             assertThat(config.getApiCallAttemptTimeout()).isEqualTo(timeout);
             assertThat(config.getConsistentRead()).isTrue();
-            assertThat(config.getTablePrefix()).isEqualTo("_prod_");
+            assertThat(config.getTablePrefix()).isEqualTo("inttra2_prod_");
             assertThat(config.getEndpointDiscoveryEnabled()).isTrue();
             assertThat(config.getBillingMode()).isEqualTo(BillingMode.PROVISIONED);
             assertThat(config.getCacheTtl()).isEqualTo(Duration.ofMinutes(5));
@@ -119,10 +119,10 @@ class DynamoDbClientConfigTest {
                 Arguments.of("_dev_", true, "Table prefix must be one of"),  // Invalid prefix
                 Arguments.of("", true, "Table prefix cannot be empty if provided."),       // Empty string
                 Arguments.of("   ", true, "Table prefix must be one of"),    // Whitespace
-                Arguments.of("_prod_", false, ""),  // valid
-                Arguments.of("_qa_", false, ""),    // valid
-                Arguments.of("_int_", false, ""),   // valid
-                Arguments.of("_cvt_", false, "")    // valid
+                Arguments.of("inttra2_prod_", false, ""),  // valid
+                Arguments.of("inttra2_qa_", false, ""),    // valid
+                Arguments.of("inttra_int_", false, ""),   // valid
+                Arguments.of("inttra2_cvt_", false, "")    // valid
             );
         }
         
