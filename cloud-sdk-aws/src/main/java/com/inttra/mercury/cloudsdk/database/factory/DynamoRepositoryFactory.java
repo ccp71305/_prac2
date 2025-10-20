@@ -220,23 +220,24 @@ public final class DynamoRepositoryFactory {
      * @param <T> the type of the entity stored in the repository
      * @param <ID> the type of the entity's identifier
      * @param itemClass the class of the entity stored in the repository; must not be null
+     * @param tableName Inttra tables have special prefix semantics which cannot be abstracted in a static @TableName annotation
+     * This should be passed from the application for correct resolution
      * @return an {@link EnhancedDynamoRepository} instance for the specified entity type
      * @throws IllegalArgumentException if the {@code itemClass} is null
      * @since 1.0
      */
     public static <T, ID extends EntityId> EnhancedDynamoRepository<T, ID> createDefaultEnhancedRepository(
-        final Class<T> itemClass) {
+        final Class<T> itemClass, final String tableName) {
         
         if (itemClass == null) {
             throw new IllegalArgumentException("itemClass must not be null");
         }
-        final String defaultTableName = extractTableName(itemClass);
         final DynamoRepositoryConfig defaultRepoConfig = DynamoRepositoryConfig.builder().domainType(itemClass).build();
         final ReflectionEntityMapper<T, ID> mapper = createMapper(itemClass);
         final DynamoDbClient defaultClient = createDefaultDynamoClient();
         final DynamoDbEnhancedClient enhancedClient = DynamoDbEnhancedClient.builder().dynamoDbClient(defaultClient).build();        
         
-        return new EnhancedDynamoRepository<>(defaultClient, enhancedClient, defaultTableName, itemClass, mapper, defaultRepoConfig);
+        return new EnhancedDynamoRepository<>(defaultClient, enhancedClient, tableName, itemClass, mapper, defaultRepoConfig);
     }
     
     /**

@@ -147,13 +147,13 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
             
             // Act
             final Optional<TestEntity> before = repository.findById(id);
-            final TestEntity saved = repository.saveIfNotExist(entity);
+            final java.util.Optional<TestEntity> saved = repository.saveIfNotExist(entity);
             final Optional<TestEntity> after = repository.findById(id);
             
             // Assert
             assertThat(before).isEmpty();
-            assertThat(saved)
-                .isNotNull()
+            assertThat(saved).isPresent();
+            assertThat(saved.get())
                 .extracting(TestEntity::getPartitionKey, TestEntity::getSortKey, TestEntity::getData)
                 .containsExactly(entity.getPartitionKey(), entity.getSortKey(), entity.getData());
             assertThat(after)

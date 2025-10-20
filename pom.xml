@@ -14,9 +14,10 @@
     <module>utils/local-elasticsearch</module>
     <module>cloud-sdk-aws</module>
     <module>cloud-sdk-api</module>
+    <module>dynamo-integration-test</module>
   </modules>
   <properties>
-    <dependency.version>1.0.6-SNAPSHOT</dependency.version>
+    <dependency.version>1.0.7-SNAPSHOT</dependency.version>
     <utils.dependency.version>1.R.01.003</utils.dependency.version>
     <maven-surefire-plugin.version>3.1.2</maven-surefire-plugin.version>
     <maven-failsafe-plugin.version>3.1.2</maven-failsafe-plugin.version>
