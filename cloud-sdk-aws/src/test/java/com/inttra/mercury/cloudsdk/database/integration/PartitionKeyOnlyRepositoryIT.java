@@ -109,12 +109,12 @@ class PartitionKeyOnlyRepositoryIT extends BaseDynamoIT {
             repository.deleteById(id);
             // Act
             final Optional<PartitionKeyOnlyTestEntity> before = repository.findById(id);
-            final PartitionKeyOnlyTestEntity saved = repository.saveIfNotExist(entity);
+            final java.util.Optional<PartitionKeyOnlyTestEntity> saved = repository.saveIfNotExist(entity);
             final Optional<PartitionKeyOnlyTestEntity> after = repository.findById(id);
             // Assert
             assertThat(before).isEmpty();
-            assertThat(saved)
-                .isNotNull()
+            assertThat(saved).isPresent();
+            assertThat(saved.get())
                 .extracting(PartitionKeyOnlyTestEntity::getPk, PartitionKeyOnlyTestEntity::getData)
                 .containsExactly(entity.getPk(), entity.getData());
             assertThat(after)

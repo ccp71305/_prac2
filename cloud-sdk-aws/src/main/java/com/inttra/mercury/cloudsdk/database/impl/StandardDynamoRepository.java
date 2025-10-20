@@ -254,16 +254,54 @@ public class StandardDynamoRepository<T, ID extends EntityId>
      * @return The saved entity
      * @throws IllegalArgumentException if an entity is null
      */
-    public <S extends T> S saveIfNotExist(final S entity) {
+    public <S extends T> java.util.Optional<S> saveIfNotExist(final S entity) {
         if (entity == null) {
             throw new IllegalArgumentException("entity must not be null");
         }
+
         final ID id = entityMapper.extractId(entity);
-        
-        if (!exists(id)) {
-            save(entity);
+        if (id == null) {
+            throw new IllegalArgumentException("entity id cannot be null");
         }
-        return entity;
+        if (!idIsValid(id)) {
+            throw new IllegalArgumentException("entity id is not valid");
+        }
+
+        // Convert the entity to attribute map for put
+        final Map<String, CloudAttributeValue> cavMap = entityMapper.toAttributeMap(entity);
+        final Map<String, AttributeValue> itemAttributes = cavMap.entrySet().stream()
+            .collect(Collectors.toMap(
+                Map.Entry::getKey,
+                entry -> CloudAttributeValueConverter.toAws(entry.getValue())
+            ));
+
+        final String pkName = entityMapper.getPartitionKeyName();
+        if (pkName == null || pkName.isEmpty()) {
+            throw new IllegalStateException("Partition key name is not configured in EntityMapper");
+        }
+
+        final String conditionExpression = "attribute_not_exists(#pk)";
+        final Map<String, String> exprNames = Map.of("#pk", pkName);
+
+        final PutItemRequest putReq = PutItemRequest.builder()
+            .tableName(tableName)
+            .item(itemAttributes)
+            .conditionExpression(conditionExpression)
+            .expressionAttributeNames(exprNames)
+            .build();
+
+        try {
+            dynamoDbClient.putItem(putReq);
+            return java.util.Optional.of(entity);
+        } catch (software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException e) {
+            log.debug("Conditional put failed - item already exists for id {}", id);
+            return java.util.Optional.empty();
+        }
+    }
+
+    // helper to check id validity (keeps behavior similar to other code paths)
+    private boolean idIsValid(final ID id) {
+        return id != null && id.isValid();
     }
     
     /**
@@ -906,4 +944,36 @@ public class StandardDynamoRepository<T, ID extends EntityId>
             }
         }
     }   
+
+    /**
+     * Performs a scan that only projects the requested attributes (comma separated list).
+     * This mirrors the contract declared in {@link com.inttra.mercury.cloudsdk.database.api.DatabaseRepository#export(String, Integer)}.
+     *
+     * @param projectionExpression comma separated list of attributes to project (may be null)
+     * @param limit optional maximum number of items to return (may be null)
+     * @return list of entities with only the projected attributes populated
+     */
+    @Override
+    public List<T> export(final String projectionExpression, final Integer limit) {
+        final ScanRequest.Builder requestBuilder = ScanRequest.builder()
+            .tableName(tableName);
+
+        if (limit != null) {
+            requestBuilder.limit(limit);
+        }
+
+        if (projectionExpression != null && !projectionExpression.isBlank()) {
+            requestBuilder.projectionExpression(projectionExpression);
+        }
+
+        final var scanResponse = dynamoDbClient.scan(requestBuilder.build());
+        if (!scanResponse.hasItems()) {
+            return List.of();
+        }
+
+        return scanResponse.items().stream()
+            .map(CloudAttributeValueConverter::fromAwsMap)
+            .map(entityMapper::fromAttributeMap)
+            .collect(Collectors.toList());
+    }
 }

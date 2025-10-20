@@ -15,15 +15,19 @@ import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.enhanced.dynamodb.model.BatchGetItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.BatchWriteItemEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.model.IgnoreNullsMode;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.PageIterable;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.ReadBatch;
 import software.amazon.awssdk.enhanced.dynamodb.model.ScanEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.model.UpdateItemEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.model.PutItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.WriteBatch;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,6 +37,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 import static java.lang.Thread.sleep;
@@ -186,7 +191,15 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
             .filter(Objects::nonNull)
             .map(id -> convertToEnhancedKey(buildKeyMap(id)))
             .collect(Collectors.toList());
-        return batchGetByKeys(keys);
+        
+        final List<T> results = new ArrayList<>();
+        final int MAX_BATCH_SIZE = 100;
+        
+        for (int i = 0; i < keys.size(); i += MAX_BATCH_SIZE) {
+            List<Key> chunk = keys.subList(i, Math.min(i + MAX_BATCH_SIZE, keys.size()));
+            results.addAll(batchGetByKeys(chunk));
+        }
+        return results;
     }
     
     /**
@@ -208,7 +221,25 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
         if (item == null) {
             throw new IllegalArgumentException("item cannot be null");
         }
-        table.putItem(item);
+        
+        ID id = entityMapper.extractId(item);
+        if (exists(id)) {
+            log.info("Item already exists in the table. Overwriting the item with the same identifier, skipping null attributes");
+            // Update with skip-null semantics (align with 1.x SaveBehaviour.UPDATE_SKIP_NULL_ATTRIBUTES)
+            // Build an UpdateItemEnhancedRequest for the repository's itemClass
+            UpdateItemEnhancedRequest<T> request = UpdateItemEnhancedRequest.builder(itemClass)
+                // The enhanced client expects the builder to be parameterized with the concrete item type (T).
+                // Cast the runtime item to T since S extends T.
+                .item((T) item)
+                .ignoreNullsMode(IgnoreNullsMode.SCALAR_ONLY)
+                .build();
+            // DynamoDbTable<T>#updateItem expects UpdateItemEnhancedRequest<T>
+            table.updateItem(request);
+        } else {
+            table.putItem(item);
+        }
+        
+        
         return item;
     }
     
@@ -228,15 +259,42 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
      * @see #exists(EntityId)
      */
     @Override
-    public <S extends T> S saveIfNotExist(final S item) {
+    public <S extends T> Optional<S> saveIfNotExist(final S item) {
         if (item == null) {
             throw new IllegalArgumentException("entity must not be null");
         }
+
         final ID id = entityMapper.extractId(item);
-        if (!exists(id)) {
-            save(item);
+        if (id == null) {
+            throw new IllegalArgumentException("entity id cannot be null");
         }
-        return item;
+
+        if (!id.isValid()) {
+            throw new IllegalArgumentException("entity id is not valid");
+        }
+
+        final String pkName = entityMapper.getPartitionKeyName();
+        if (pkName == null || pkName.isEmpty()) {
+            throw new IllegalStateException("Partition key name is not configured in EntityMapper");
+        }
+
+        final Expression condition = Expression.builder()
+            .expression("attribute_not_exists(#pk)")
+            .expressionNames(Map.of("#pk", pkName))
+            .build();
+
+        final PutItemEnhancedRequest<T> request = PutItemEnhancedRequest.builder(itemClass)
+            .item((T) item)
+            .conditionExpression(condition)
+            .build();
+
+        try {
+            table.putItem(request);
+            return Optional.of(item);
+        } catch (ConditionalCheckFailedException e) {
+            log.debug("Conditional put failed - item already exists for id {}", id);
+            return Optional.empty();
+        }
     }
     
     /**
@@ -357,14 +415,31 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
     }
     
     private QueryConditional buildSortKeyConditional(final QuerySpec querySpec, final AttributeValue partitionKeyValue) {
-        final AttributeValue sortKeyValue = ((DefaultQuerySpec) querySpec).getSortKeyAttributeValue();
+        final AttributeValue sortKeyValue =
+                ((DefaultQuerySpec) querySpec).getSortKeyAttributeValue();
         return switch (querySpec.getSortKeyCondition().toUpperCase()) {
-            case "BEGINS_WITH" ->
-                QueryConditional.sortBeginsWith(Key.builder().partitionValue(partitionKeyValue).sortValue(sortKeyValue).build());
-            case "=", "EQ" ->
-                QueryConditional.keyEqualTo(Key.builder().partitionValue(partitionKeyValue).sortValue(sortKeyValue).build());
-            default ->
-                throw new IllegalArgumentException("Unsupported sort key condition: " + querySpec.getSortKeyCondition());
+            case "BEGINS_WITH" -> QueryConditional.sortBeginsWith(Key.builder()
+                    .partitionValue(partitionKeyValue).sortValue(sortKeyValue).build());
+            case ">=", "GE", "GTE" -> QueryConditional.sortGreaterThanOrEqualTo(Key.builder()
+                    .partitionValue(partitionKeyValue).sortValue(sortKeyValue).build());
+            case ">", "GT" -> QueryConditional.sortGreaterThan(Key.builder()
+                    .partitionValue(partitionKeyValue).sortValue(sortKeyValue).build());
+            case "<=", "LE", "LTE" -> QueryConditional.sortLessThanOrEqualTo(Key.builder()
+                    .partitionValue(partitionKeyValue).sortValue(sortKeyValue).build());
+            case "<", "LT" -> QueryConditional.sortLessThan(Key.builder()
+                    .partitionValue(partitionKeyValue).sortValue(sortKeyValue).build());
+            case "=", "EQ" -> QueryConditional.keyEqualTo(Key.builder()
+                    .partitionValue(partitionKeyValue).sortValue(sortKeyValue).build());
+            case "BETWEEN" -> {
+                // For BETWEEN, sortKeyValue should contain a comma-separated pair or be handled
+                // differently
+                // DefaultQuerySpec currently supports a single CloudAttributeValue, so BETWEEN is
+                // not fully supported
+                throw new IllegalArgumentException(
+                        "BETWEEN sort key condition is not supported yet. Use separate >= and <= conditions instead.");
+            }
+            default -> throw new IllegalArgumentException(
+                    "Unsupported sort key condition: " + querySpec.getSortKeyCondition());
         };
     }
     
@@ -678,7 +753,6 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
         }
         
         final int BATCH_SIZE = 25;
-        final List<T> allUnprocessedItems = new ArrayList<>();
         
         for (int i = 0; i < items.size(); i += BATCH_SIZE) {
             final List<T> batch = items.subList(i, Math.min(items.size(), i + BATCH_SIZE));
@@ -889,6 +963,44 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
             this.lastEvaluatedKey = lastEvaluatedKey;
         }
         
+    }
+    
+    /**
+     * Performs a scan that only projects the requested attributes (comma-separated list).
+     * <p>
+     * This is the equivalent of the AWS SDK v1 DynamoDBMapper.scan with a
+     * projection expression. The projection string is a comma-separated list of attribute names
+     * (for example, "attr1, attr2, attr3"). If the projection string is null or empty the
+     * full item will be returned.
+     * </p>
+     *
+     * @param projectionExpression comma separated a list of attributes to the project (maybe null)
+     * @param limit optional maximum number of items to return (maybe null)
+     * @return list of items with only the projected attributes populated
+     */
+    @Override
+    public List<T> export(final String projectionExpression, final Integer limit) {
+        final ScanEnhancedRequest.Builder requestBuilder = ScanEnhancedRequest.builder()
+            .consistentRead(false);
+        
+        if (limit != null) {
+            requestBuilder.limit(limit);
+        }
+        
+        if (projectionExpression != null && !projectionExpression.isBlank()) {
+            final List<String> attrs = Stream.of(projectionExpression.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
+            if (!attrs.isEmpty()) {
+                requestBuilder.attributesToProject(attrs);
+            }
+        }
+        
+        return table.scan(requestBuilder.build())
+            .items()
+            .stream()
+            .collect(Collectors.toList());
     }
 }
 

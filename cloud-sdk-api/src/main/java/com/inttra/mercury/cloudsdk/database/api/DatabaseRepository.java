@@ -47,7 +47,7 @@ public interface DatabaseRepository<T, ID extends EntityId> {
      * @param <S>    the type of the entity
      * @return the saved entity
      */
-    <S extends T> S saveIfNotExist(S entity);
+    <S extends T> java.util.Optional<S> saveIfNotExist(S entity);
     
     /**
      * Saves multiple entities to the database.
@@ -132,5 +132,7 @@ public interface DatabaseRepository<T, ID extends EntityId> {
      *
      * @param items the entities to delete
      */
-    void batchDelete(List<T> items);    
+    void batchDelete(List<T> items);
+    
+    List<T> export(final String projectionExpression, final Integer limit);
 }
