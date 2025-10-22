@@ -5,7 +5,6 @@ import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
 import com.inttra.mercury.cloudsdk.database.config.DynamoRepositoryConfig;
 import com.inttra.mercury.cloudsdk.database.integration.TestEntity;
 import com.inttra.mercury.cloudsdk.database.model.CloudAttributeValue;
-import com.inttra.mercury.cloudsdk.database.model.ReflectionEntityMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -63,7 +62,6 @@ class EnhancedDynamoRepositoryQueryTest {
             enhancedClient,
             "TestTable",
             TestEntity.class,
-            new ReflectionEntityMapper<>(TestEntity.class, "pk", "sk"),
             config
         );
         

@@ -167,17 +167,25 @@ Changes in this version are:
 2. EmailClientFactory now has overloaded factory methods which takes in List<String> of templates
 
 ### Commons v1.0.7-SNAPSHOT
-This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
-This branch is not yet merged to the main branch.
-This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
-Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
-
 Changes in this version are:
 1. Added export() method to DatabaseRepository
 2. Fixed findAll(), save(Item), saveIfNotExists, buildSortKeyConditional methods in EnhancedDynamoRepository
 3. Fixed factory method for createDefaultClient in DynamoRepositoryFactory
 4. Added new reusable maven module: dynamo-integration-test for running Local DynamoDB Integration tests.
 This uses AWS DynamoDBLocal 2.5.2 and needs Jetty12.x 
+
+### Commons v1.0.8-SNAPSHOT
+This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
+This branch is not yet merged to the main branch.
+This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
+Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
+
+Changes in this version are:
+1. EntityMapper is removed from repository implementations and factory
+2. DefaultQuerySpec does not validate for tableName and partitionKeyName
+3. EnhancedDynamoRepository::query does not validate for null for sortKeyName when preparing QueryConditional
+4. factory methods updated to use TableSchema.fromBean(itemClass)
+5. Repository implementations now use TableSchema for mapping to/from DynamoDbItem
 
 ---
 

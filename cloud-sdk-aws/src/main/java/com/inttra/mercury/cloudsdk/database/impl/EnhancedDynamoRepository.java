@@ -1,7 +1,6 @@
 package com.inttra.mercury.cloudsdk.database.impl;
 
 import com.inttra.mercury.cloudsdk.database.api.DatabaseRepository;
-import com.inttra.mercury.cloudsdk.database.api.EntityMapper;
 import com.inttra.mercury.cloudsdk.database.api.QuerySpec;
 import com.inttra.mercury.cloudsdk.database.api.id.EntityId;
 import com.inttra.mercury.cloudsdk.database.config.DynamoRepositoryConfig;
@@ -18,12 +17,12 @@ import software.amazon.awssdk.enhanced.dynamodb.model.BatchWriteItemEnhancedRequ
 import software.amazon.awssdk.enhanced.dynamodb.model.IgnoreNullsMode;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.PageIterable;
+import software.amazon.awssdk.enhanced.dynamodb.model.PutItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.ReadBatch;
 import software.amazon.awssdk.enhanced.dynamodb.model.ScanEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.UpdateItemEnhancedRequest;
-import software.amazon.awssdk.enhanced.dynamodb.model.PutItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.WriteBatch;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -92,12 +91,6 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
     private final DynamoRepositoryConfig repositoryConfig;
     
     /**
-     * The mapper responsible for converting between entities and DynamoDB attributes.
-     * This is used for extracting keys and mapping entity fields to DynamoDB attributes.
-     */
-    private final EntityMapper<T, ID> entityMapper;
-    
-    /**
      * Constructs an instance of the {@link EnhancedDynamoRepository}.
      * <p>
      * This repository provides CRUD operations and batch processing for entities stored in a DynamoDB table.
@@ -108,7 +101,6 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
      * @param enhancedClient the DynamoDB Enhanced Client used for high-level interactions with DynamoDB tables; must not be {@code null}
      * @param tableName the name of the DynamoDB table; must not be {@code null} or empty
      * @param itemClass the class type of the entity being managed by this repository; must not be {@code null}
-     * @param entityMapper the mapper responsible for converting between entities and DynamoDB attributes; must not be {@code null}
      * @param repositoryConfig configuration settings for the repository, such as enabling/disabling certain features; must not be {@code null}
      * @throws IllegalArgumentException if any of the parameters are {@code null} or invalid
      * @since 1.0
@@ -117,9 +109,8 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
      */
     public EnhancedDynamoRepository(DynamoDbClient dynamoDbClient, DynamoDbEnhancedClient enhancedClient, String tableName, 
                                     Class<T> itemClass,
-                                    EntityMapper<T, ID> entityMapper,
                                     DynamoRepositoryConfig repositoryConfig) {
-        super(entityMapper, dynamoDbClient, tableName);
+        super(dynamoDbClient, tableName, TableSchema.fromBean(itemClass));
         if (enhancedClient == null) {
             throw new IllegalArgumentException("enhancedClient must not be null");
         }
@@ -138,9 +129,8 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
         this.dynamoDbClient = dynamoDbClient;
         this.enhancedClient = enhancedClient;
         this.itemClass = itemClass;
-        this.table = enhancedClient.table(tableName, TableSchema.fromBean(itemClass));
+        this.table = enhancedClient.table(tableName, this.schema); // schema inherited from AbstractDynamoRepository parent
         this.repositoryConfig = repositoryConfig;
-        this.entityMapper = entityMapper;
     }
     
     /**
@@ -222,7 +212,7 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
             throw new IllegalArgumentException("item cannot be null");
         }
         
-        ID id = entityMapper.extractId(item);
+        ID id = extractId(item);
         if (exists(id)) {
             log.info("Item already exists in the table. Overwriting the item with the same identifier, skipping null attributes");
             // Update with skip-null semantics (align with 1.x SaveBehaviour.UPDATE_SKIP_NULL_ATTRIBUTES)
@@ -238,8 +228,6 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
         } else {
             table.putItem(item);
         }
-        
-        
         return item;
     }
     
@@ -264,7 +252,7 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
             throw new IllegalArgumentException("entity must not be null");
         }
 
-        final ID id = entityMapper.extractId(item);
+        final ID id = extractId(item);
         if (id == null) {
             throw new IllegalArgumentException("entity id cannot be null");
         }
@@ -273,9 +261,9 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
             throw new IllegalArgumentException("entity id is not valid");
         }
 
-        final String pkName = entityMapper.getPartitionKeyName();
+        final String pkName = schema.tableMetadata().primaryPartitionKey();
         if (pkName == null || pkName.isEmpty()) {
-            throw new IllegalStateException("Partition key name is not configured in EntityMapper");
+            throw new IllegalStateException("Partition key name is not configured in entity schema");
         }
 
         final Expression condition = Expression.builder()
@@ -378,8 +366,7 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
         }
         
         final AttributeValue partitionKeyValue = ((DefaultQuerySpec) querySpec).getPartitionKeyAttributeValue();
-        final QueryConditional conditional = querySpec.getSortKeyName() != null
-            && querySpec.getSortKeyCondition() != null
+        final QueryConditional conditional = querySpec.getSortKeyCondition() != null
             && querySpec.getSortKeyValue() != null
             ? buildSortKeyConditional(querySpec, partitionKeyValue)
             : QueryConditional.keyEqualTo(Key.builder().partitionValue(partitionKeyValue).build());
@@ -907,43 +894,20 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
     private Key convertToEnhancedKey(Map<String, AttributeValue> keyMap) {
         Key.Builder keyBuilder = Key.builder();
         
-        String partitionKeyName = entityMapper.getPartitionKeyName();
+        String partitionKeyName = schema.tableMetadata().primaryPartitionKey();
         AttributeValue partitionKeyValue = keyMap.get(partitionKeyName);
         if (partitionKeyValue != null) {
             keyBuilder.partitionValue(extractKeyValue(partitionKeyValue));
         }
         
-        String sortKeyName = entityMapper.getSortKeyName();
-        if (sortKeyName != null) {
+        schema.tableMetadata().primarySortKey().ifPresent(sortKeyName -> {
             AttributeValue sortKeyValue = keyMap.get(sortKeyName);
             if (sortKeyValue != null) {
                 keyBuilder.sortValue(extractKeyValue(sortKeyValue));
             }
-        }
+        });
+        
         return keyBuilder.build();
-    }
-    
-    /**
-     * Extracts the key value from the given {@link AttributeValue}.
-     * <br>
-     * This method retrieves the string, number, or binary representation of the provided
-     * {@link AttributeValue}. If none of these are present, the {@code toString()} representation
-     * of the {@link AttributeValue} is returned.
-     * <br>
-     * <b>Note:</b> This method assumes that the {@link AttributeValue} is properly constructed
-     * and contains at least one valid value.
-     *
-     * @param value the {@link AttributeValue} from which to extract the key value; must not be {@code null}
-     * @return the extracted key value as a {@link String}; never {@code null}
-     * @throws IllegalArgumentException if the {@code value} is {@code null}
-     * @since 1.0
-     * @see AttributeValue
-     */
-    private String extractKeyValue(AttributeValue value) {
-        if (value.s() != null) return value.s();
-        if (value.n() != null) return value.n();
-        if (value.b() != null) return value.b().toString();
-        return value.toString();
     }
     
     /**

@@ -5,8 +5,8 @@ import com.inttra.mercury.cloudsdk.database.integration.BaseDynamoIT;
 import com.inttra.mercury.cloudsdk.database.integration.TestEntity;
 import com.inttra.mercury.cloudsdk.database.integration.TestRepositoryConfig;
 import com.inttra.mercury.cloudsdk.database.model.CloudAttributeValue;
-import com.inttra.mercury.cloudsdk.database.model.ReflectionEntityMapper;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
@@ -65,18 +65,19 @@ class RepositoryQueryIT extends BaseDynamoIT {
         }
         log.info("Table is ACTIVE.");
         
+        final TableSchema<TestEntity> schema = TableSchema.fromBean(TestEntity.class);
+        
         enhancedRepo = new EnhancedDynamoRepository<>(
             dynamoDbClient,
             DynamoDbEnhancedClient.builder().dynamoDbClient(dynamoDbClient).build(),
             "TestTable",
             TestEntity.class,
-            new ReflectionEntityMapper<>(TestEntity.class, "pk", "sk"),
             TestRepositoryConfig.create(TestEntity.class)
         );
         standardRepo = new StandardDynamoRepository<>(
             dynamoDbClient,
             "TestTable",
-            new ReflectionEntityMapper<>(TestEntity.class, "pk", "sk"),
+            schema,
             TestRepositoryConfig.create(TestEntity.class)
         );
     }
@@ -366,18 +367,22 @@ class RepositoryQueryIT extends BaseDynamoIT {
             "pk1, sk1, "    // null data
         })
         void shouldHandleNullOrMissingAttributes(final String pk, final String sk, final String data) {
-            // Arrange
-            final TestEntity entity = new TestEntity(pk, sk, data);
-            // Act & Assert
+            // Arrange & Act & Assert
             if (pk == null || sk == null) {
+                final TestEntity entity = new TestEntity(pk, sk, data);
+                // When pk or sk is null, saving will fail with IllegalStateException or DynamoDbException
                 assertThatThrownBy(() -> standardRepo.save(entity))
-                    .isInstanceOf(IllegalArgumentException.class)
                     .satisfies(ex -> {
-                        final String msg = ex.getMessage();
-                        assertThat(msg)
-                            .containsAnyOf("partition key", "sort key");
+                        assertThat(ex)
+                            .isInstanceOfAny(
+                                IllegalStateException.class, 
+                                IllegalArgumentException.class,
+                                software.amazon.awssdk.services.dynamodb.model.DynamoDbException.class
+                            );
                     });
             } else {
+                // When pk and sk are present, null data should be fine
+                final TestEntity entity = new TestEntity(pk, sk, data);
                 standardRepo.save(entity);
                 final DefaultQuerySpec spec = DefaultQuerySpec.builder()
                     .tableName("TestTable")

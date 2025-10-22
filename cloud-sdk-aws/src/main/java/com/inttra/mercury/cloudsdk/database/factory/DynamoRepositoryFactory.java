@@ -14,6 +14,7 @@ import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.retry.RetryMode;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.retries.DefaultRetryStrategy;
@@ -105,7 +106,6 @@ public final class DynamoRepositoryFactory {
                                                                                      Class<T> itemClass,
                                                                                      DynamoRepositoryConfig repositoryConfig) {
         validateConfig(config);
-        ReflectionEntityMapper<T, ID> mapper = createMapper(itemClass);
         
         if(Boolean.TRUE.equals(config.getEnableEnhancedClient())) {
             DynamoDbEnhancedClient enhancedClient = DynamoDbEnhancedClient.builder()
@@ -117,14 +117,14 @@ public final class DynamoRepositoryFactory {
                 enhancedClient,
                 tableName,
                 itemClass,
-                mapper,
                 repositoryConfig
             );
         } else {
+            final TableSchema<T> schema = TableSchema.fromBean(itemClass);
             return new StandardDynamoRepository<>(
                 createDynamoDbClient(config), 
                 tableName, 
-                mapper, 
+                schema,
                 repositoryConfig);
         }
     }
@@ -152,9 +152,9 @@ public final class DynamoRepositoryFactory {
         
         validateConfig(config);
         DynamoDbClient client = createDynamoDbClient(config);
-        ReflectionEntityMapper<T, ID> mapper = createMapper(itemClass);
+        TableSchema<T> schema = TableSchema.fromBean(itemClass);
         
-        return new StandardDynamoRepository<>(client, tableName, mapper, repositoryConfig);
+        return new StandardDynamoRepository<>(client, tableName, schema, repositoryConfig);
     }
     
     /**
@@ -170,17 +170,20 @@ public final class DynamoRepositoryFactory {
      * @since 1.0
      */
     public static <T, ID extends EntityId> StandardDynamoRepository<T, ID> createDefaultStandardRepository(
-        final Class<T> itemClass) {
+        final Class<T> itemClass,
+        final String tableName) {
         
         if (itemClass == null) {
             throw new IllegalArgumentException("itemClass must not be null");
         }
-        final String defaultTableName = extractTableName(itemClass);
+        if (tableName == null) {
+            throw new IllegalArgumentException("tableName must not be null");
+        }
         final DynamoRepositoryConfig defaultRepoConfig = DynamoRepositoryConfig.builder().domainType(itemClass).build();
         final DynamoDbClient defaultClient = createDefaultDynamoClient(); // use the default dynamo client 
-        final ReflectionEntityMapper<T, ID> mapper = createMapper(itemClass);
+        final TableSchema<T> schema = TableSchema.fromBean(itemClass);
         
-        return new StandardDynamoRepository<>(defaultClient, defaultTableName, mapper, defaultRepoConfig);
+        return new StandardDynamoRepository<>(defaultClient, tableName, schema, defaultRepoConfig);
     }
     
     /**
@@ -207,9 +210,8 @@ public final class DynamoRepositoryFactory {
         validateConfig(config);
         final DynamoDbClient client = createDynamoDbClient(config);
         final DynamoDbEnhancedClient enhancedClient = DynamoDbEnhancedClient.builder().dynamoDbClient(client).build();
-        final ReflectionEntityMapper<T, ID> mapper = createMapper(itemClass);
         
-        return new EnhancedDynamoRepository<>(client, enhancedClient, tableName, itemClass, mapper, repositoryConfig);
+        return new EnhancedDynamoRepository<>(client, enhancedClient, tableName, itemClass, repositoryConfig);
     }
     
     /**
@@ -233,11 +235,10 @@ public final class DynamoRepositoryFactory {
             throw new IllegalArgumentException("itemClass must not be null");
         }
         final DynamoRepositoryConfig defaultRepoConfig = DynamoRepositoryConfig.builder().domainType(itemClass).build();
-        final ReflectionEntityMapper<T, ID> mapper = createMapper(itemClass);
         final DynamoDbClient defaultClient = createDefaultDynamoClient();
         final DynamoDbEnhancedClient enhancedClient = DynamoDbEnhancedClient.builder().dynamoDbClient(defaultClient).build();        
         
-        return new EnhancedDynamoRepository<>(defaultClient, enhancedClient, tableName, itemClass, mapper, defaultRepoConfig);
+        return new EnhancedDynamoRepository<>(defaultClient, enhancedClient, tableName, itemClass, defaultRepoConfig);
     }
     
     /**
