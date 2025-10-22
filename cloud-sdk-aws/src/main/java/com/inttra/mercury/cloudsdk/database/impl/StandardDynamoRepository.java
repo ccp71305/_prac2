@@ -7,9 +7,11 @@ import com.inttra.mercury.cloudsdk.database.config.DynamoRepositoryConfig;
 import com.inttra.mercury.cloudsdk.database.model.CloudAttributeValue;
 import com.inttra.mercury.cloudsdk.database.model.CloudAttributeValueConverter;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.BatchGetItemResponse;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.KeysAndAttributes;
@@ -19,7 +21,6 @@ import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.WriteRequest;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,12 +48,10 @@ public class StandardDynamoRepository<T, ID extends EntityId>
     private final String tableName;
     
     /**
-     * The entity mapper responsible for converting between domain objects and
-     * DynamoDB attribute maps. This mapper ensures that entities are correctly
-     * serialized and deserialized during database operations.
-     *
+     * The table schema for entity mapping and metadata.
+     * Provides access to table metadata including primary key names.
      */
-    private final EntityMapper<T, ID> entityMapper;
+    private final TableSchema<T> schema;
     
     /**
      * The configuration settings for the DynamoDB repository.
@@ -70,8 +69,7 @@ public class StandardDynamoRepository<T, ID extends EntityId>
      *                       must not be {@code null}
      * @param tableName the name of the DynamoDB table associated with this repository;
      *                  must not be {@code null}
-     * @param entityMapper the entity mapper responsible for converting between domain objects
-     *                     and DynamoDB attribute maps; must not be {@code null}
+     * @param schema the table schema for entity mapping; must not be {@code null}
      * @param repositoryConfig the configuration settings for the DynamoDB repository;
      *                         must not be {@code null}
      * @throws IllegalArgumentException if any of the parameters are {@code null}
@@ -80,9 +78,9 @@ public class StandardDynamoRepository<T, ID extends EntityId>
     public StandardDynamoRepository(
         final DynamoDbClient dynamoDbClient, 
         final String tableName,
-        final EntityMapper<T, ID> entityMapper, 
+        final TableSchema<T> schema,
         final DynamoRepositoryConfig repositoryConfig) {
-        super(entityMapper, dynamoDbClient, tableName);
+        super(dynamoDbClient, tableName, schema);
         
         if (dynamoDbClient == null) {
             throw new IllegalArgumentException("dynamoDbClient cannot be null");
@@ -95,23 +93,20 @@ public class StandardDynamoRepository<T, ID extends EntityId>
         }
         this.dynamoDbClient = dynamoDbClient;
         this.tableName = tableName;
-        this.entityMapper = entityMapper;
+        this.schema = schema;
         this.repositoryConfig = repositoryConfig;
     }
     
     /**
-     * Sets the value of a specified field in the given entity instance.
+     * Retrieves an entity by its unique identifier.
      *
-     * <p>This method uses reflection to assign a value to a field in the provided
-     * entity instance. Special handling is applied for fields of type {@link Date}
-     * and {@link java.time.OffsetDateTime} to ensure proper conversion of the input value.</p>
+     * This method fetches the entity corresponding to the provided ID. Throws an
+     * {@link IllegalArgumentException} if the given ID is null or invalid.
      *
-     * @param instance the entity instance whose field is to be set; must not be {@code null}
-     * @param field the field to set the value for; must not be {@code null}
-     * @param value the value to assign to the field; may be {@code null}
-     * @throws IllegalAccessException if the field cannot be accessed
-     * @throws IllegalArgumentException if the {@code instance} or {@code field} is {@code null}
-     * @since 1.0
+     * @param id the unique identifier of the entity to retrieve; must be non-null
+     *           and conform to the validation requirements.
+     * @return an {@link Optional} containing the entity if found, or an empty
+     *         {@link Optional} if no entity exists for the given ID.
      */
     @Override
     public Optional<T> findById(final ID id) {
@@ -146,8 +141,7 @@ public class StandardDynamoRepository<T, ID extends EntityId>
         final GetItemResponse response = dynamoDbClient.getItem(getItemRequest);
         
         if (response.hasItem()) {
-            final Map<String, CloudAttributeValue> cavMap = CloudAttributeValueConverter.fromAwsMap(response.item());
-            final T item = (T) entityMapper.fromAttributeMap(cavMap);
+            final T item = schema.mapToItem(response.item());
             return Optional.of(item);
         }
         return Optional.empty();
@@ -188,8 +182,7 @@ public class StandardDynamoRepository<T, ID extends EntityId>
         final List<Map<String, AttributeValue>> items = response.responses().getOrDefault(tableName, List.of());
         
         return items.stream()
-            .map(CloudAttributeValueConverter::fromAwsMap)
-            .map(entityMapper::fromAttributeMap)
+            .map(schema::mapToItem)
             .collect(Collectors.toList());
     }
     
@@ -210,33 +203,32 @@ public class StandardDynamoRepository<T, ID extends EntityId>
             throw new IllegalArgumentException("item cannot be null");
         }
         
-        // Extract keys using the entityMapper
-        final String partitionKeyName = entityMapper.getPartitionKeyName();
-        final String sortKeyName = entityMapper.getSortKeyName();
+        // Extract keys using the schema
+        final String partitionKeyName = schema.tableMetadata().primaryPartitionKey();
+        final String sortKeyName = schema.tableMetadata().primarySortKey().orElse(null);
         
-        // Convert the entity to a map of CloudAttributeValue
-        Map<String, CloudAttributeValue> cavMap = entityMapper.toAttributeMap(item);
+        // Convert the entity to AWS AttributeValue - create mutable copy
+        final Map<String, AttributeValue> itemAttributes = new HashMap<>(schema.itemToMap(item, false));
+        
+        // Remove empty strings and null values (DynamoDB doesn't allow these)
+        itemAttributes.entrySet().removeIf(entry -> {
+            final AttributeValue value = entry.getValue();
+            // Remove if: 1) empty string, or 2) NUL=true (null value)
+            return (value != null && value.s() != null && value.s().isEmpty()) 
+                || (value != null && Boolean.TRUE.equals(value.nul()));
+        });
         
         if (partitionKeyName == null 
-            || !cavMap.containsKey(partitionKeyName) 
-                || cavMap.get(partitionKeyName) == null 
-                    || cavMap.get(partitionKeyName).getValue() == null) {
+            || !itemAttributes.containsKey(partitionKeyName)
+                || itemAttributes.get(partitionKeyName) == null) {
             throw new IllegalArgumentException("partition key cannot be null");
         }
         
         if (sortKeyName != null && 
-            (!cavMap.containsKey(sortKeyName) 
-                || cavMap.get(sortKeyName) == null 
-                    || cavMap.get(sortKeyName).getValue() == null)) {
+            (!itemAttributes.containsKey(sortKeyName)
+                || itemAttributes.get(sortKeyName) == null)) {
             throw new IllegalArgumentException("sort key cannot be null");
         }
-        
-        // Convert CloudAttributeValue to AWS AttributeValue
-        Map<String, AttributeValue> itemAttributes = cavMap.entrySet().stream()
-            .collect(Collectors.toMap(
-                Map.Entry::getKey,
-                entry -> CloudAttributeValueConverter.toAws(entry.getValue())
-            ));
         
         PutItemRequest putItemRequest = PutItemRequest.builder()
             .tableName(tableName)
@@ -254,12 +246,12 @@ public class StandardDynamoRepository<T, ID extends EntityId>
      * @return The saved entity
      * @throws IllegalArgumentException if an entity is null
      */
-    public <S extends T> java.util.Optional<S> saveIfNotExist(final S entity) {
+    public <S extends T> Optional<S> saveIfNotExist(final S entity) {
         if (entity == null) {
             throw new IllegalArgumentException("entity must not be null");
         }
 
-        final ID id = entityMapper.extractId(entity);
+        final ID id = extractId(entity);
         if (id == null) {
             throw new IllegalArgumentException("entity id cannot be null");
         }
@@ -268,16 +260,11 @@ public class StandardDynamoRepository<T, ID extends EntityId>
         }
 
         // Convert the entity to attribute map for put
-        final Map<String, CloudAttributeValue> cavMap = entityMapper.toAttributeMap(entity);
-        final Map<String, AttributeValue> itemAttributes = cavMap.entrySet().stream()
-            .collect(Collectors.toMap(
-                Map.Entry::getKey,
-                entry -> CloudAttributeValueConverter.toAws(entry.getValue())
-            ));
+        final Map<String, AttributeValue> itemAttributes = schema.itemToMap(entity, false);
 
-        final String pkName = entityMapper.getPartitionKeyName();
+        final String pkName = schema.tableMetadata().primaryPartitionKey();
         if (pkName == null || pkName.isEmpty()) {
-            throw new IllegalStateException("Partition key name is not configured in EntityMapper");
+            throw new IllegalStateException("Partition key name is not configured in TableSchema");
         }
 
         final String conditionExpression = "attribute_not_exists(#pk)";
@@ -292,10 +279,10 @@ public class StandardDynamoRepository<T, ID extends EntityId>
 
         try {
             dynamoDbClient.putItem(putReq);
-            return java.util.Optional.of(entity);
-        } catch (software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException e) {
+            return Optional.of(entity);
+        } catch (ConditionalCheckFailedException e) {
             log.debug("Conditional put failed - item already exists for id {}", id);
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
     }
 
@@ -444,12 +431,7 @@ public class StandardDynamoRepository<T, ID extends EntityId>
      * @since 1.0
      */
     private <S extends T> WriteRequest createWriteRequest(S item) {
-        final Map<String, CloudAttributeValue> cavMap = entityMapper.toAttributeMap(item);
-        final Map<String, AttributeValue> itemAttributes = cavMap.entrySet().stream()
-            .collect(Collectors.toMap(
-                Map.Entry::getKey,
-                entry -> CloudAttributeValueConverter.toAws(entry.getValue())
-            ));
+        final Map<String, AttributeValue> itemAttributes = schema.itemToMap(item, false);
         
         return WriteRequest.builder()
             .putRequest(b -> b.item(itemAttributes))
@@ -626,8 +608,7 @@ public class StandardDynamoRepository<T, ID extends EntityId>
         
         return response.hasItems()
             ? response.items().stream()
-            .map(CloudAttributeValueConverter::fromAwsMap)
-            .map(entityMapper::fromAttributeMap)
+            .map(schema::mapToItem)
             .collect(Collectors.toList())
             : List.of();
     }
@@ -714,7 +695,6 @@ public class StandardDynamoRepository<T, ID extends EntityId>
     public List<T> findAll() {
         // By default, Scan API should be disabled and enabled explicitly in DAO via config.
         if (repositoryConfig.isFindAllUnpaginatedScanEnabled()) {
-            final List<T> results = new ArrayList<>();
             final ScanRequest scanRequest = ScanRequest.builder()
                 .tableName(tableName)
                 .build();
@@ -724,12 +704,9 @@ public class StandardDynamoRepository<T, ID extends EntityId>
                 return List.of();
             }
             
-            for (final Map<String, AttributeValue> item : scanResponse.items()) {
-                final Map<String, CloudAttributeValue> cavMap = CloudAttributeValueConverter.fromAwsMap(item);
-                final T entity = (T) entityMapper.fromAttributeMap(cavMap);
-                results.add(entity);
-            }
-            return results;
+            return scanResponse.items().stream()
+                .map(schema::mapToItem)
+                .collect(Collectors.toList());
         } else {
             log.warn("Find all unpaginated scan is disabled for the entity. Please enable it explicitly in DAO.");
             return List.of();
@@ -776,7 +753,7 @@ public class StandardDynamoRepository<T, ID extends EntityId>
             throw new IllegalArgumentException("item cannot be null");
         }
 //        
-        final ID id = (ID) entityMapper.extractId(item);
+        final ID id = extractId(item);
         if (id == null || !id.isValid()) {
             throw new IllegalArgumentException("item does not have a valid ID");
         }
@@ -910,7 +887,7 @@ public class StandardDynamoRepository<T, ID extends EntityId>
             final List<T> batch = items.subList(i, Math.min(i + batchSize, items.size()));
             final List<WriteRequest> writeRequests = batch.stream()
                 .map(item -> {
-                    final ID id = (ID) entityMapper.extractId(item);
+                    final ID id = extractId(item);
                     if (id == null || !id.isValid()) {
                         throw new IllegalArgumentException("item does not have a valid ID");
                     }
@@ -972,8 +949,7 @@ public class StandardDynamoRepository<T, ID extends EntityId>
         }
 
         return scanResponse.items().stream()
-            .map(CloudAttributeValueConverter::fromAwsMap)
-            .map(entityMapper::fromAttributeMap)
+            .map(schema::mapToItem)
             .collect(Collectors.toList());
     }
 }

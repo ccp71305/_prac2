@@ -5,8 +5,8 @@ import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
 import com.inttra.mercury.cloudsdk.database.impl.DefaultQuerySpec;
 import com.inttra.mercury.cloudsdk.database.impl.StandardDynamoRepository;
 import com.inttra.mercury.cloudsdk.database.model.CloudAttributeValue;
-import com.inttra.mercury.cloudsdk.database.model.ReflectionEntityMapper;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -70,14 +70,12 @@ class StandardDynamoRepositoryIT extends BaseDynamoIT {
     
    
     private static StandardDynamoRepository<TestEntity, CompositeKey<String, String>> createRepository() {
-        
-        final ReflectionEntityMapper<TestEntity, CompositeKey<String, String>> mapper =
-            new ReflectionEntityMapper<>(TestEntity.class, "pk", "sk");
+        final TableSchema<TestEntity> schema = TableSchema.fromBean(TestEntity.class);
         
         return new StandardDynamoRepository<>(
             dynamoDbClient,
             StandardDynamoRepositoryIT.TEST_TABLE_NAME,
-            mapper,
+            schema,
             TestRepositoryConfig.create(TestEntity.class)
         );
     }

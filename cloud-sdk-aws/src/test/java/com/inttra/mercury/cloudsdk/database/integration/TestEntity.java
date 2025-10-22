@@ -5,8 +5,6 @@ import com.inttra.mercury.cloudsdk.database.annotation.Table;
 import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
 import com.inttra.mercury.cloudsdk.database.converter.DateEpochSecondAttributeConverter;
 import com.inttra.mercury.cloudsdk.database.converter.OffsetDateTimeTypeConverter;
-import lombok.Getter;
-import lombok.Setter;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbAttribute;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbConvertedBy;
@@ -18,7 +16,6 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
 import java.time.OffsetDateTime;
 import java.util.Date;
 
-@Setter
 @DynamoDbBean
 @Table(name = "TestTable", readCapacity = 10, writeCapacity = 20)
 public class TestEntity implements CompositeKey<String, String> {
@@ -28,13 +25,12 @@ public class TestEntity implements CompositeKey<String, String> {
     private Date createdAt;
     private OffsetDateTime offsetDateTime;
     
-    @Getter
     @DynamoDbField("gsi_pk")
     private String gsiPk;
-    @Getter
+    
     @DynamoDbField("gsi_sk")
     private String gsiSk;
-    @Getter
+    
     private String data;
     
     
@@ -65,26 +61,62 @@ public class TestEntity implements CompositeKey<String, String> {
     
     @DynamoDbSecondaryPartitionKey(indexNames = "GSI1")
     @DynamoDbAttribute("gsi_pk")
-    public String getGsiPk() { return gsiPk; }
+    public String getGsiPk() { 
+        return gsiPk; 
+    }
+    
+    public void setGsiPk(String gsiPk) {
+        this.gsiPk = gsiPk;
+    }
     
     @DynamoDbSecondarySortKey(indexNames = "GSI1")
     @DynamoDbAttribute("gsi_sk")
-    public String getGsiSk() { return gsiSk; }
-    
-    @Override
-    public boolean isValid() {
-        return pk != null && !pk.isEmpty();
+    public String getGsiSk() { 
+        return gsiSk; 
     }
     
-    // Add the converter annotation to the getter method
+    public void setGsiSk(String gsiSk) {
+        this.gsiSk = gsiSk;
+    }
+    
+    @DynamoDbAttribute("data")
+    public String getData() { 
+        return data; 
+    }
+    
+    public void setData(String data) { 
+        this.data = data; 
+    }
+    
     @DynamoDbConvertedBy(DateEpochSecondAttributeConverter.class)
     public Date getCreatedAt() {
         return createdAt;
     }
     
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+    
     @DynamoDbConvertedBy(OffsetDateTimeTypeConverter.class)
     public OffsetDateTime getOffsetDateTime() {
         return offsetDateTime;
+    }
+    
+    public void setOffsetDateTime(OffsetDateTime offsetDateTime) {
+        this.offsetDateTime = offsetDateTime;
+    }
+    
+    public void setPk(String pk) {
+        this.pk = pk;
+    }
+    
+    public void setSk(String sk) {
+        this.sk = sk;
+    }
+    
+    @Override
+    public boolean isValid() {
+        return pk != null && !pk.isEmpty();
     }
    
     public TestEntity() {

@@ -122,9 +122,18 @@ class DynamoRepositoryFactoryTest {
         @NullSource
         void shouldThrowOnNullItemClass(final Class<?> itemClass) {
             // Act & Assert
-            assertThatThrownBy(() -> DynamoRepositoryFactory.createDefaultStandardRepository(itemClass))
+            assertThatThrownBy(() -> DynamoRepositoryFactory.createDefaultStandardRepository(itemClass, "RegistrationDetail"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("itemClass must not be null");
+        }
+        
+        @ParameterizedTest
+        @NullSource
+        void shouldThrowOnNullTableName(final String tableName) {
+            // Act & Assert
+            assertThatThrownBy(() -> DynamoRepositoryFactory.createDefaultStandardRepository(String.class, tableName))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("tableName must not be null");
         }
     }
     

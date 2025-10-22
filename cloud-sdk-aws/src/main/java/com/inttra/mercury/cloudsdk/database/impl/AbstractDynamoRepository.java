@@ -1,17 +1,20 @@
 package com.inttra.mercury.cloudsdk.database.impl;
 
 import com.inttra.mercury.cloudsdk.database.api.DatabaseRepository;
-import com.inttra.mercury.cloudsdk.database.api.EntityMapper;
 import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
+import com.inttra.mercury.cloudsdk.database.api.id.DefaultCompositeKey;
+import com.inttra.mercury.cloudsdk.database.api.id.DefaultPartitionKey;
 import com.inttra.mercury.cloudsdk.database.api.id.EntityId;
 import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.core.SdkBytes;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Abstract base for DynamoDB repositories.
@@ -22,25 +25,25 @@ import java.util.Map;
  */
 @Slf4j
 public abstract class AbstractDynamoRepository<T, ID extends EntityId> implements DatabaseRepository<T, ID> {
-    protected final EntityMapper<T, ID> entityMapper;
     protected final DynamoDbClient dynamoDbClient;
     protected final String tableName;
+    protected final TableSchema<T> schema;
     
-    protected AbstractDynamoRepository(EntityMapper<T, ID> entityMapper,
-                                       DynamoDbClient dynamoDbClient,
-                                       String tableName) {
-        if (entityMapper == null) {
-            throw new IllegalArgumentException("entityMapper must not be null");
-        }
+    protected AbstractDynamoRepository(DynamoDbClient dynamoDbClient,
+                                       String tableName,
+                                       TableSchema<T> schema) {
         if (dynamoDbClient == null) {
             throw new IllegalArgumentException("dynamoDbClient cannot be null");
         }
         if (tableName == null) {
             throw new IllegalArgumentException("tableName cannot be null");
         }
-        this.entityMapper = entityMapper;
+        if (schema == null) {
+            throw new IllegalArgumentException("schema cannot be null");
+        }
         this.dynamoDbClient = dynamoDbClient;
         this.tableName = tableName;
+        this.schema = schema;
     }
     
     /**
@@ -64,9 +67,9 @@ public abstract class AbstractDynamoRepository<T, ID extends EntityId> implement
      */
     protected Map<String, AttributeValue> buildKeyMap(final EntityId id) {
         final Map<String, AttributeValue> keyMap = new HashMap<>();
-        final String partitionKeyName = entityMapper.getPartitionKeyName();
+        final String partitionKeyName = schema.tableMetadata().primaryPartitionKey();
         if (partitionKeyName == null) {
-            throw new IllegalStateException("Partition key name cannot be null. Check your EntityMapper configuration.");
+            throw new IllegalStateException("Partition key name cannot be null. Check your entity's @DynamoDbPartitionKey annotation.");
         }
         
         Object partitionKeyValue;
@@ -76,10 +79,8 @@ public abstract class AbstractDynamoRepository<T, ID extends EntityId> implement
             partitionKeyValue = compositeKey.getPartitionKey();
             sortKeyValue = compositeKey.getSortKey();
             
-            final String sortKeyName = entityMapper.getSortKeyName();
-            if (sortKeyName == null) {
-                throw new IllegalStateException("Sort key name cannot be null for composite key.");
-            }
+            final String sortKeyName = schema.tableMetadata().primarySortKey()
+                .orElseThrow(() -> new IllegalStateException("Sort key name cannot be null for composite key. Check your entity's @DynamoDbSortKey annotation."));
             
             keyMap.put(partitionKeyName, toAttributeValue(partitionKeyValue));
             keyMap.put(sortKeyName, toAttributeValue(sortKeyValue));
@@ -154,6 +155,62 @@ public abstract class AbstractDynamoRepository<T, ID extends EntityId> implement
             log.warn("Failed to invoke getPartitionKey on {}: {}", id.getClass().getName(), e.getMessage());
             return id.toString();
         }
+    }
+    
+    /**
+     * Extracts the ID from an entity using TableSchema metadata.
+     * <p>
+     * This method uses the schema to extract a partition key and optionally sort key values
+     * from the entity, then constructs the appropriate EntityId implementation.
+     * </p>
+     *
+     * @param entity the entity from which to extract the ID
+     * @return the extracted ID
+     * @throws IllegalStateException if the schema is not properly configured
+     * @since 1.0
+     */
+    protected ID extractId(final T entity) {
+        final String pkName = schema.tableMetadata().primaryPartitionKey();
+        final AttributeValue pkValue = schema.attributeValue(entity, pkName);
+        
+        final Optional<String> skName = schema.tableMetadata().primarySortKey();
+        
+        if (skName.isPresent()) {
+            final AttributeValue skValue = schema.attributeValue(entity, skName.get());
+            @SuppressWarnings("unchecked")
+            final ID id = (ID) new DefaultCompositeKey<>(
+                extractKeyValue(pkValue),
+                extractKeyValue(skValue)
+            );
+            return id;
+        } else {
+            @SuppressWarnings("unchecked")
+            final ID id = (ID) new DefaultPartitionKey<>(extractKeyValue(pkValue));
+            return id;
+        }
+    }
+    
+    /**
+     * Extracts the key value from the given {@link AttributeValue}.
+     * <br>
+     * This method retrieves the string, number, or binary representation of the provided
+     * {@link AttributeValue}. If none of these are present, the {@code toString()} representation
+     * of the {@link AttributeValue} is returned.
+     * <br>
+     * <b>Note:</b> This method assumes that the {@link AttributeValue} is properly constructed
+     * and contains at least one valid value.
+     *
+     * @param value the {@link AttributeValue} from which to extract the key value; must not be {@code null}
+     * @return the extracted key value as a {@link String}; never {@code null}
+     * @throws IllegalArgumentException if the {@code value} is {@code null}
+     * @since 1.0
+     * @see AttributeValue
+     */
+    protected String extractKeyValue(AttributeValue value) {
+        if (value.s() != null) return value.s();
+        if (value.n() != null) return value.n();
+        if (value.b() != null) return value.b().toString();
+        return value.toString();
     }
     
     /**

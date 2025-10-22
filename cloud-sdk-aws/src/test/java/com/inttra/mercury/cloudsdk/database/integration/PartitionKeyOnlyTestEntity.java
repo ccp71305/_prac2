@@ -1,7 +1,10 @@
 package com.inttra.mercury.cloudsdk.database.integration;
 
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbAttribute;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 
+@DynamoDbBean
 public class PartitionKeyOnlyTestEntity {
     
     private String pk;
@@ -15,6 +18,7 @@ public class PartitionKeyOnlyTestEntity {
     }
     
     @DynamoDbPartitionKey
+    @DynamoDbAttribute("pk")
     public String getPk() {
         return pk;
     }
@@ -23,6 +27,7 @@ public class PartitionKeyOnlyTestEntity {
         this.pk = pk;
     }
     
+    @DynamoDbAttribute("data")
     public String getData() {
         return data;
     }

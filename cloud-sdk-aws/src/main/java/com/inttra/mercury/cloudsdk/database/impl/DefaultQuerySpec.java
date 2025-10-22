@@ -114,12 +114,6 @@ public final class DefaultQuerySpec implements QuerySpec {
     private final String queryExpression;
     
     private DefaultQuerySpec(Builder builder) {
-        if (builder.tableName == null) {
-            throw new IllegalArgumentException("tableName must not be null");
-        }
-        if (builder.partitionKeyName == null) {
-            throw new IllegalArgumentException("partitionKeyName must not be null");
-        }
         if (builder.partitionKeyValue == null) {
             throw new IllegalArgumentException("partitionKeyValue must not be null");
         }

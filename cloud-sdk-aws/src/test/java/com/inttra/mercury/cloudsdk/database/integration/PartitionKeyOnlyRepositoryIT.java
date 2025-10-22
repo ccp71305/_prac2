@@ -2,8 +2,8 @@ package com.inttra.mercury.cloudsdk.database.integration;
 
 import com.inttra.mercury.cloudsdk.database.api.id.DefaultPartitionKey;
 import com.inttra.mercury.cloudsdk.database.impl.StandardDynamoRepository;
-import com.inttra.mercury.cloudsdk.database.model.ReflectionEntityMapper;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
@@ -38,10 +38,12 @@ class PartitionKeyOnlyRepositoryIT extends BaseDynamoIT {
     static void setupTableAndRepo() {
         createTableIfNotExists();
         // Create table with only a partition key "pk"
+        final TableSchema<PartitionKeyOnlyTestEntity> schema = TableSchema.fromBean(PartitionKeyOnlyTestEntity.class);
+        
         repository = new StandardDynamoRepository<>(
             dynamoDbClient,
             TEST_TABLE_NAME,
-            new ReflectionEntityMapper<>(PartitionKeyOnlyTestEntity.class, "pk", null),
+            schema,
             TestRepositoryConfig.create(PartitionKeyOnlyTestEntity.class)
         );
     }
