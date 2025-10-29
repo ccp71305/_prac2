@@ -110,6 +110,20 @@ public class StandardDynamoRepository<T, ID extends EntityId>
      */
     @Override
     public Optional<T> findById(final ID id) {
+        return findById(id, false); // default: eventually consistent
+    }
+    
+    /**
+     * Retrieves an entity by its unique identifier. If the entity exists, it is
+     * returned as an Optional. Supports an option for consistent read.
+     *
+     * @param id The unique identifier of the entity to retrieve. Must not be null and must be valid.
+     * @param consistentRead If {@code true}, ensures that the read is strongly consistent.
+     * @return An {@code Optional} containing the entity if found, otherwise an empty {@code Optional}.
+     * @throws IllegalArgumentException If {@code id} is null or invalid.
+     */
+    @Override
+    public Optional<T> findById(final ID id, boolean consistentRead) {
         if (id == null) {
             throw new IllegalArgumentException("partitionKey cannot be null");
         }
@@ -118,24 +132,22 @@ public class StandardDynamoRepository<T, ID extends EntityId>
         }
         
         final Map<String, AttributeValue> keyMap = buildKeyMap(id);
-        return getEntityItem(keyMap);
+        return getEntityItem(keyMap, consistentRead);
     }
     
     /**
-     * Retrieves an entity from the DynamoDB table using a specified key map.
-     * The entity is constructed using the {@code EntityMapper} after converting
-     * the attribute map from the response.
+     * Retrieves an entity item from a DynamoDB table based on the provided key map and consistency setting.
      *
-     * @param keyMap the map containing the attributes used as the key to identify the entity;
-     *               must not be null and must follow the key structure required by the DynamoDB table
-     * @return an {@code Optional} containing the retrieved entity if found; otherwise, an empty {@code Optional}
-     * @throws IllegalArgumentException if the {@code keyMap} is null or does not comply with the required key structure
+     * @param keyMap A map of key-value pairs representing the primary key of the item to retrieve.
+     * @param consistentRead A boolean flag indicating if the read should be consistent (true) or eventually consistent (false).
+     * @return An {@link Optional} containing the retrieved entity item if found, or an empty {@code Optional} if the item does not exist.
      */
-    private Optional<T> getEntityItem(Map<String, AttributeValue> keyMap) {
+    private Optional<T> getEntityItem(Map<String, AttributeValue> keyMap, boolean consistentRead) {
         
         final GetItemRequest getItemRequest = GetItemRequest.builder()
             .tableName(tableName)
             .key(keyMap)
+            .consistentRead(consistentRead)
             .build();
         
         final GetItemResponse response = dynamoDbClient.getItem(getItemRequest);

@@ -24,6 +24,16 @@ public interface DatabaseRepository<T, ID extends EntityId> {
     Optional<T> findById(ID id);
     
     /**
+     * Finds an entity by its identifier with optional consistent read.
+     *
+     * @param id the identifier of the entity
+     * @param consistentRead whether to use strongly consistent read
+     * @return an {@link Optional} containing the entity if found, or empty if not found
+     */
+    Optional<T> findById(ID id, boolean consistentRead);
+    
+    
+    /**
      * Finds all entities by their identifiers.
      *
      * @param ids the identifiers of the entities
