@@ -15,6 +15,7 @@ import software.amazon.awssdk.services.dynamodb.model.Projection;
 import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
 import software.amazon.awssdk.services.dynamodb.model.ResourceInUseException;
 import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException;
+import software.amazon.awssdk.services.dynamodb.model.SSESpecification;
 import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 import software.amazon.awssdk.services.dynamodb.model.StreamSpecification;
 import software.amazon.awssdk.services.dynamodb.model.StreamViewType;
@@ -60,6 +61,40 @@ public final class DynamoDbAdminUtil {
         final ProvisionedThroughput provisionedThroughput, 
         final boolean onDemand
     ) {
+        return createTableWithSSEEnabledIfNotExists(client, tableName, keySchema, attributeDefinitions, provisionedThroughput, onDemand, false);
+    }
+    
+    /**
+     * Creates a DynamoDB table with server-side encryption (SSE) enabled if it does not already exist.
+     *
+     * This method first checks if the specified table exists. If it does not, it creates the table using
+     * the provided specifications (key schema, attribute definitions, provisioned throughput, and whether
+     * the table billing mode should be on-demand or provisioned). The table can also be configured
+     * with server-side encryption enabled.
+     *
+     * @param client the {@link DynamoDbClient} used to interact with Amazon DynamoDB
+     * @param tableName the name of the DynamoDB table to create
+     * @param keySchema the list of {@link KeySchemaElement} objects specifying the key schema for the table
+     * @param attributeDefinitions the list of {@link AttributeDefinition} objects defining the table's attributes
+     * @param provisionedThroughput the {@link ProvisionedThroughput} object specifying read and write capacity units
+     *        for provisioned billing mode. This parameter is required if {@code onDemand} is {@code false}.
+     * @param onDemand a boolean indicating whether the table should use on-demand (PAY_PER_REQUEST) billing mode.
+     *        If {@code false}, provisioned throughput must be specified.
+     * @param sseEnabled a boolean flag indicating whether server-side encryption (SSE) should be enabled
+     *        for the table. If enabled, the table uses AWS-managed keys with SSE-S3 encryption by default.
+     * @return {@code true} if a new table was created, {@code false} if the table already exists
+     * @throws IllegalArgumentException if any required parameter is {@code null}, or if provisioned throughput
+     *         is not provided for tables with provisioned billing mode
+     */
+    public static boolean createTableWithSSEEnabledIfNotExists(
+        final DynamoDbClient client,
+        final String tableName,
+        final List<KeySchemaElement> keySchema,
+        final List<AttributeDefinition> attributeDefinitions,
+        final ProvisionedThroughput provisionedThroughput,
+        final boolean onDemand,
+        final boolean sseEnabled
+    ) {
         if (client == null) {
             throw new IllegalArgumentException("client must not be null");
         }
@@ -87,6 +122,13 @@ public final class DynamoDbAdminUtil {
                     throw new IllegalArgumentException("provisionedThroughput must not be null for provisioned tables");
                 }
                 builder.provisionedThroughput(provisionedThroughput);
+            }
+            
+            // Add default SSE-S3 encryption if enabled
+            if (sseEnabled) {
+                builder.sseSpecification(SSESpecification.builder()
+                    .enabled(true) // default is SSE-S3 (AES256)
+                    .build());
             }
             
             client.createTable(builder.build());

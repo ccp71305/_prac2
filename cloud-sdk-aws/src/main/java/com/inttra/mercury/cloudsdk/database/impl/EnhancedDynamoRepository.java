@@ -148,6 +148,19 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
      */
     @Override
     public Optional<T> findById(final ID id) {
+        return findById(id, false); // default: eventually consistent
+    }
+    
+    /**
+     * Finds and retrieves an entity by its unique identifier.
+     *
+     * @param id the unique identifier of the entity to retrieve; must not be null and must be valid.
+     * @param consistentRead a boolean indicating whether a strongly consistent read should be used.
+     * @return an {@code Optional} containing the entity if found, or empty if the entity does not exist.
+     * @throws IllegalArgumentException if the provided id is null or invalid.
+     */
+    @Override
+    public Optional<T> findById(final ID id, boolean consistentRead) {
         if (id == null) {
             throw new IllegalArgumentException("partitionKey cannot be null");
         }
@@ -156,8 +169,11 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
         }
         final Map<String, AttributeValue> keyMap = buildKeyMap(id);
         final Key key = convertToEnhancedKey(keyMap);
-        return Optional.ofNullable(table.getItem(key));
+        return Optional.ofNullable(
+            table.getItem(r -> r.key(key).consistentRead(consistentRead))
+        );
     }
+    
     
     /**
      * Retrieves a list of entities from the DynamoDB table based on the provided identifiers.
