@@ -183,16 +183,26 @@ Changes in this version are:
 5. Repository implementations now use TableSchema for mapping to/from DynamoDbItem
 
 ### Commons v1.0.9-SNAPSHOT
+Changes in this version are:
+1. Overloaded findById(String id, boolean consistentRead) API added in DatabaseRepository
+2. Implementations of the above findById API are added in EnhancedDynamoRepository, StandardDynamoRepository
+3. DynamoDbAdminUtil's createTableIfNotExists() method updated to include a boolean sseEnabled flag
+4. cloud-sdk-aws pom updated to have explicit Netty 4.1.122 version dependencies to avoid Netty CVE from 2.30.24 
+
+### Commons v1.0.10-SNAPSHOT
 This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
 This branch is not yet merged to the main branch.
 This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
 Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
 
 Changes in this version are:
-1. Overloaded findById(String id, boolean consistentRead) API added in DatabaseRepository
-2. Implementations of the above findById API are added in EnhancedDynamoRepository, StandardDynamoRepository
-3. DynamoDbAdminUtil's createTableIfNotExists() method updated to include a boolean sseEnabled flag
-4. cloud-sdk-aws pom updated to have explicit Netty 4.1.122 version dependencies to avoid Netty CVE from 2.30.24 
+1. Added NullifyEmptyStringConverter to handle empty strings. 1.x API used to silently convert empty strings to nulls, 
+while 2.x API does not. The converter will be used with @DynamoDbConvertedBy annotation on the bean fields to maintain the same behavior as before.
+2. Updated the dynamo-integration-test module to use DynamoDBLocal version which uses Jetty 11.x compatible with 
+the Jetty version used by Dropwizard 4.x. This was causing runtime issues in running Integration tests using this library.
+3. Updated Integration tests of cloud-sdk-aws module to use the dynamo-integration-test module.
+4. Deleted old DynamoDB Local jar files from the cloud-sdk-aws module which were used for running Integration tests and not needed
+after integrating with the dynamo-integration-test module.
 
 ---
 

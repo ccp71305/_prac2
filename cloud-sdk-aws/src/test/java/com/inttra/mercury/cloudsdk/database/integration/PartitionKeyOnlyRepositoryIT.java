@@ -2,20 +2,14 @@ package com.inttra.mercury.cloudsdk.database.integration;
 
 import com.inttra.mercury.cloudsdk.database.api.id.DefaultPartitionKey;
 import com.inttra.mercury.cloudsdk.database.impl.StandardDynamoRepository;
+import com.inttra.mercury.test.dynamodb.BaseDynamoDbIT;
 import lombok.extern.slf4j.Slf4j;
-import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import software.amazon.awssdk.services.dynamodb.model.AttributeDefinition;
-import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
-import software.amazon.awssdk.services.dynamodb.model.KeySchemaElement;
-import software.amazon.awssdk.services.dynamodb.model.KeyType;
-import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
-import software.amazon.awssdk.services.dynamodb.model.ResourceInUseException;
-import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException;
-import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 
 import java.util.Optional;
 
@@ -24,20 +18,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Slf4j
 @Tag("integration")
-class PartitionKeyOnlyRepositoryIT extends BaseDynamoIT {
+class PartitionKeyOnlyRepositoryIT extends BaseDynamoDbIT {
     
     private static final String TEST_TABLE_NAME = "PartitionKeyOnlyTestTable";
     
-    private static StandardDynamoRepository<PartitionKeyOnlyTestEntity, DefaultPartitionKey<String>> repository;
+    private StandardDynamoRepository<PartitionKeyOnlyTestEntity, DefaultPartitionKey<String>> repository;
     
-    public static DefaultPartitionKey<String> partitionKey(String pk) {
+    private DefaultPartitionKey<String> partitionKey(final String pk) {
         return new DefaultPartitionKey<>(pk);
     }
     
-    @BeforeAll
-    static void setupTableAndRepo() {
-        createTableIfNotExists();
-        // Create table with only a partition key "pk"
+    @BeforeEach
+    void setupTableAndRepo() {
+        createTable(TEST_TABLE_NAME, PartitionKeyOnlyTestEntity.class);
+        log.info("Table created: {}", TEST_TABLE_NAME);
+        
         final TableSchema<PartitionKeyOnlyTestEntity> schema = TableSchema.fromBean(PartitionKeyOnlyTestEntity.class);
         
         repository = new StandardDynamoRepository<>(
@@ -46,6 +41,23 @@ class PartitionKeyOnlyRepositoryIT extends BaseDynamoIT {
             schema,
             TestRepositoryConfig.create(PartitionKeyOnlyTestEntity.class)
         );
+        log.info("Repository initialized successfully");
+    }
+    
+    @AfterEach
+    void cleanupTestData() {
+        try {
+            // Clean up any test data
+            repository.findAll().forEach(entity -> {
+                try {
+                    repository.delete(entity);
+                } catch (Exception e) {
+                    log.warn("Failed to delete entity: {}", entity, e);
+                }
+            });
+        } catch (Exception e) {
+            log.warn("Error cleaning up test data", e);
+        }
     }
     
     @Test
@@ -125,40 +137,6 @@ class PartitionKeyOnlyRepositoryIT extends BaseDynamoIT {
                     assertThat(e.getPk()).isEqualTo(entity.getPk());
                     assertThat(e.getData()).isEqualTo(entity.getData());
                 });
-        }
-    }
-    
-    private static void createTableIfNotExists() {
-        try {
-            dynamoDbClient.describeTable(r -> r.tableName(TEST_TABLE_NAME));
-            log.info("Table {} already exists", TEST_TABLE_NAME);
-        } catch (ResourceNotFoundException e) {
-            try {
-                dynamoDbClient.createTable(CreateTableRequest.builder()
-                    .tableName(TEST_TABLE_NAME)
-                    .keySchema(
-                        KeySchemaElement.builder()
-                            .attributeName("pk")
-                            .keyType(KeyType.HASH)
-                            .build()
-                    )
-                    .attributeDefinitions(
-                        AttributeDefinition.builder()
-                            .attributeName("pk")
-                            .attributeType(ScalarAttributeType.S)
-                            .build()
-                    )
-                    .provisionedThroughput(
-                        ProvisionedThroughput.builder()
-                            .readCapacityUnits(5L)
-                            .writeCapacityUnits(5L)
-                            .build()
-                    )
-                    .build());
-                log.info("Table {} created successfully", TEST_TABLE_NAME);
-            } catch (ResourceInUseException ignored) {
-                log.info("Table {} is being created by another thread", TEST_TABLE_NAME);
-            }
         }
     }
 }

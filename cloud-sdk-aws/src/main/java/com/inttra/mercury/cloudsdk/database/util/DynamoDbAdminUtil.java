@@ -124,10 +124,10 @@ public final class DynamoDbAdminUtil {
                 builder.provisionedThroughput(provisionedThroughput);
             }
             
-            // Add default SSE-S3 encryption if enabled
+            // Add default KMS encryption if enabled
             if (sseEnabled) {
                 builder.sseSpecification(SSESpecification.builder()
-                    .enabled(true) // default is SSE-S3 (AES256)
+                    .enabled(true) // default is KMS
                     .build());
             }
             

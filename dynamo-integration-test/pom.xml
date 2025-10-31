@@ -17,7 +17,10 @@
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <dynamodb-local.version>2.5.2</dynamodb-local.version>
+        <!-- DynamoDB Local 2.0.0 uses Jetty 11 (compatible with Dropwizard's Jetty 11.0.24) -->
+        <!-- DynamoDB Local 2.x (>=2.1) uses Jetty 12, which conflicts with Jetty 11.0.24 -->
+        <dynamodb-local.version>2.0.0</dynamodb-local.version>
+        <jetty.version>11.0.24</jetty.version>
     </properties>
 
     <dependencyManagement>
@@ -34,6 +37,15 @@
                 <groupId>org.junit</groupId>
                 <artifactId>junit-bom</artifactId>
                 <version>5.12.2</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Override Jetty version to match Dropwizard's Jetty 11.0.24 -->
+            <dependency>
+                <groupId>org.eclipse.jetty</groupId>
+                <artifactId>jetty-bom</artifactId>
+                <version>${jetty.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -73,6 +85,12 @@
             <groupId>com.amazonaws</groupId>
             <artifactId>DynamoDBLocal</artifactId>
             <version>${dynamodb-local.version}</version>
+        </dependency>
+
+        <!-- Required by DynamoDB Local for HTTP client -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
         </dependency>
 
         <!-- Logging -->
@@ -155,6 +173,25 @@
                         <sqlite4java.library.path>${project.build.directory}/native-libs</sqlite4java.library.path>
                     </systemPropertyVariables>
                 </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>${maven-failsafe-plugin.version}</version>
+                <configuration>
+                    <systemPropertyVariables>
+                        <sqlite4java.library.path>${project.build.directory}/native-libs</sqlite4java.library.path>
+                    </systemPropertyVariables>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
 
             <!-- Copy SQLite native libraries to target directory -->

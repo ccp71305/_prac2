@@ -272,7 +272,19 @@ public class StandardDynamoRepository<T, ID extends EntityId>
         }
 
         // Convert the entity to attribute map for put
-        final Map<String, AttributeValue> itemAttributes = schema.itemToMap(entity, false);
+        final Map<String, AttributeValue> allAttributes = schema.itemToMap(entity, false);
+        
+        // Filter out null or empty attributes to avoid DynamoDB validation errors
+        final Map<String, AttributeValue> itemAttributes = allAttributes.entrySet().stream()
+            .filter(entry -> {
+                final AttributeValue value = entry.getValue();
+                // Keep non-null values and non-NULL-type attributes
+                return value != null && (value.nul() == null || !value.nul());
+            })
+            .collect(java.util.stream.Collectors.toMap(
+                Map.Entry::getKey,
+                Map.Entry::getValue
+            ));
 
         final String pkName = schema.tableMetadata().primaryPartitionKey();
         if (pkName == null || pkName.isEmpty()) {

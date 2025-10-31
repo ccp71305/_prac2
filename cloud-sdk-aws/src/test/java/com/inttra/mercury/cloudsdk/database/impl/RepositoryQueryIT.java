@@ -1,14 +1,13 @@
 package com.inttra.mercury.cloudsdk.database.impl;
 
 import com.inttra.mercury.cloudsdk.database.api.id.DefaultCompositeKey;
-import com.inttra.mercury.cloudsdk.database.integration.BaseDynamoIT;
 import com.inttra.mercury.cloudsdk.database.integration.TestEntity;
 import com.inttra.mercury.cloudsdk.database.integration.TestRepositoryConfig;
 import com.inttra.mercury.cloudsdk.database.model.CloudAttributeValue;
+import com.inttra.mercury.test.dynamodb.BaseDynamoDbIT;
 import lombok.extern.slf4j.Slf4j;
-import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,16 +15,9 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
-import software.amazon.awssdk.services.dynamodb.model.AttributeDefinition;
-import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
 import software.amazon.awssdk.services.dynamodb.model.GlobalSecondaryIndex;
-import software.amazon.awssdk.services.dynamodb.model.KeySchemaElement;
-import software.amazon.awssdk.services.dynamodb.model.KeyType;
-import software.amazon.awssdk.services.dynamodb.model.Projection;
-import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
-import software.amazon.awssdk.services.dynamodb.model.ResourceInUseException;
-import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException;
 import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 
 import java.util.HashMap;
@@ -37,49 +29,51 @@ import java.util.stream.StreamSupport;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * Integration tests for repository query operations using DynamoDB.
+ * Tests both EnhancedDynamoRepository and StandardDynamoRepository implementations.
+ *
+ * @since 1.0.6-SNAPSHOT
+ */
 @Slf4j
 @Tag("integration")
-class RepositoryQueryIT extends BaseDynamoIT {
+class RepositoryQueryIT extends BaseDynamoDbIT {
     
-    private static EnhancedDynamoRepository<TestEntity, DefaultCompositeKey<String, String>> enhancedRepo;
-    private static StandardDynamoRepository<TestEntity, DefaultCompositeKey<String, String>> standardRepo;
+    private EnhancedDynamoRepository<TestEntity, DefaultCompositeKey<String, String>> enhancedRepo;
+    private StandardDynamoRepository<TestEntity, DefaultCompositeKey<String, String>> standardRepo;
     private static final String TEST_TABLE_NAME = "TestTable";
     
-    @BeforeAll
-    static void setupTableAndRepo() {
-        createTableIfNotExists();
+    @BeforeEach
+    void setupTableAndRepo() {
+        // Create table with GSI using the new infrastructure
+        final GlobalSecondaryIndex gsi = createGsi("GSI1", "gsi_pk", "gsi_sk");
         
-        log.info("Waiting for table to become ACTIVE...");
-        while (true) {
-            final String status = dynamoDbClient.describeTable(r -> r.tableName(TEST_TABLE_NAME))
-                .table().tableStatusAsString();
-            log.debug("Current table status: {}", status);
-            if ("ACTIVE".equals(status)) break;
-            try {
-                Thread.sleep(500);
-            } catch (InterruptedException e) {
-                log.error("Interrupted while waiting for table to become ACTIVE", e);
-                Thread.currentThread().interrupt();
-                throw new RuntimeException("Interrupted during table setup", e);
-            }
-        }
-        log.info("Table is ACTIVE.");
+        createTableWithGsi(
+            TEST_TABLE_NAME,
+            "pk", ScalarAttributeType.S,
+            "sk", ScalarAttributeType.S,
+            List.of(gsi)
+        );
+        
+        log.info("Table created: {}", TEST_TABLE_NAME);
         
         final TableSchema<TestEntity> schema = TableSchema.fromBean(TestEntity.class);
         
         enhancedRepo = new EnhancedDynamoRepository<>(
             dynamoDbClient,
-            DynamoDbEnhancedClient.builder().dynamoDbClient(dynamoDbClient).build(),
-            "TestTable",
+            enhancedClient,
+            TEST_TABLE_NAME,
             TestEntity.class,
             TestRepositoryConfig.create(TestEntity.class)
         );
         standardRepo = new StandardDynamoRepository<>(
             dynamoDbClient,
-            "TestTable",
+            TEST_TABLE_NAME,
             schema,
             TestRepositoryConfig.create(TestEntity.class)
         );
+        
+        log.info("Repositories initialized successfully");
     }
     
     @AfterEach
@@ -722,48 +716,6 @@ class RepositoryQueryIT extends BaseDynamoIT {
                 .first()
                 .extracting(TestEntity::getGsiPk, TestEntity::getGsiSk, TestEntity::getData)
                 .containsExactly(gsiPk, gsiSk, data);
-        }
-    }
-    
-    private static void createTableIfNotExists() {
-        try {
-            dynamoDbClient.describeTable(r -> r.tableName(TEST_TABLE_NAME));
-            log.info("Table {} already exists", TEST_TABLE_NAME);
-        } catch (ResourceNotFoundException e) {
-            try {
-                dynamoDbClient.createTable(CreateTableRequest.builder()
-                    .tableName(TEST_TABLE_NAME)
-                    .keySchema(
-                        KeySchemaElement.builder().attributeName("pk").keyType(KeyType.HASH).build(),
-                        KeySchemaElement.builder().attributeName("sk").keyType(KeyType.RANGE).build())
-                    .attributeDefinitions(
-                        AttributeDefinition.builder().attributeName("pk").attributeType(ScalarAttributeType.S).build(),
-                        AttributeDefinition.builder().attributeName("sk").attributeType(ScalarAttributeType.S).build(),
-                        AttributeDefinition.builder().attributeName("gsi_pk").attributeType(ScalarAttributeType.S).build(),
-                        AttributeDefinition.builder().attributeName("gsi_sk").attributeType(ScalarAttributeType.S).build())
-                    .globalSecondaryIndexes(
-                        GlobalSecondaryIndex.builder()
-                            .indexName("GSI1")
-                            .keySchema(
-                                KeySchemaElement.builder().attributeName("gsi_pk").keyType(KeyType.HASH).build(),
-                                KeySchemaElement.builder().attributeName("gsi_sk").keyType(KeyType.RANGE).build()
-                            )
-                            .projection(Projection.builder()
-                                .projectionType("ALL")
-                                .build())
-                            .provisionedThroughput(
-                                ProvisionedThroughput.builder().readCapacityUnits(5L).writeCapacityUnits(5L).build()
-                            )
-                            .build()
-                    )
-                    .provisionedThroughput(
-                        ProvisionedThroughput.builder().readCapacityUnits(5L).writeCapacityUnits(5L).build())
-                    .build());
-                
-                log.info("Table {} created successfully", TEST_TABLE_NAME);
-            } catch (ResourceInUseException ignored) {
-                log.info("Table {} is being created by another thread", TEST_TABLE_NAME);
-            }
         }
     }
 }

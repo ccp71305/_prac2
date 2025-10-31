@@ -1,6 +1,7 @@
 package com.inttra.mercury.cloudsdk.database.integration;
 
 import com.inttra.mercury.cloudsdk.database.util.DynamoDbAdminUtil;
+import com.inttra.mercury.test.dynamodb.BaseDynamoDbIT;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
@@ -17,28 +18,32 @@ import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 import software.amazon.awssdk.services.dynamodb.model.TableStatus;
 import software.amazon.awssdk.services.dynamodb.model.TimeToLiveStatus;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+
 @Slf4j
 @Tag("integration")
-class DynamoDbAdminUtilIT extends BaseDynamoIT {
+class DynamoDbAdminUtilIT extends BaseDynamoDbIT {
     
     private static final String TABLE_NAME = "IntegrationTestTable";
     
+    @Override
     @AfterEach
-    void cleanup() {
+    public void teardownDynamoDb() {
+        // Custom cleanup for tables created via DynamoDbAdminUtil
         try {
             dynamoDbClient.deleteTable(DeleteTableRequest.builder().tableName(TABLE_NAME).build());
+            log.info("Table {} deleted", TABLE_NAME);
         } catch (ResourceNotFoundException ignored) {
-            log.warn("Table {} not found, not deleting", TABLE_NAME);
+            log.debug("Table {} not found, not deleting", TABLE_NAME);
         } catch (Exception e) {
             log.error("Error deleting table {}", TABLE_NAME, e);
-        } finally {
-            log.info("Table {} deleted", TABLE_NAME);
         }
+        
+        // Call parent cleanup for any tables created via createTable()
+        super.teardownDynamoDb();
     }
     
     
@@ -124,13 +129,6 @@ class DynamoDbAdminUtilIT extends BaseDynamoIT {
         shouldCreateTableIfNotExists_OnDemand();
         final String gsiName = "TestGSI";
         final String gsiPk = "gsiPk";
-        final List<AttributeDefinition> attrDefs = Arrays.asList(
-            AttributeDefinition.builder().attributeName("id").attributeType(ScalarAttributeType.S).build(),
-            AttributeDefinition.builder().attributeName(gsiPk).attributeType(ScalarAttributeType.S).build()
-        );
-        final List<KeySchemaElement> gsiKeySchema = Collections.singletonList(
-            KeySchemaElement.builder().attributeName(gsiPk).keyType(KeyType.HASH).build()
-        );
         
         // Add GSI
         DynamoDbAdminUtil.addGlobalSecondaryIndexIfNotExists(
@@ -167,15 +165,5 @@ class DynamoDbAdminUtilIT extends BaseDynamoIT {
         assertThat(describe.table().streamSpecification().streamEnabled()).isTrue();
         assertThat(describe.table().streamSpecification().streamViewType())
             .isEqualTo(software.amazon.awssdk.services.dynamodb.model.StreamViewType.NEW_IMAGE);
-    }
-    
-    private void recreateTableWithAttributes(List<KeySchemaElement> keySchema, List<AttributeDefinition> attrDefs) {
-        try {
-            dynamoDbClient.deleteTable(DeleteTableRequest.builder().tableName(TABLE_NAME).build());
-        } catch (ResourceNotFoundException ignored) {
-            log.warn("Table {} was not found, so not deleting", TABLE_NAME);
-        }
-        DynamoDbAdminUtil.createTableIfNotExists(
-            dynamoDbClient, TABLE_NAME, keySchema, attrDefs, null, true);
     }
 }
