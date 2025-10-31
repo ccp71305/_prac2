@@ -2,28 +2,20 @@ package com.inttra.mercury.cloudsdk.database.integration;
 
 import com.inttra.mercury.cloudsdk.database.api.QuerySpec;
 import com.inttra.mercury.cloudsdk.database.api.id.CompositeKey;
+import com.inttra.mercury.cloudsdk.database.api.id.DefaultCompositeKey;
 import com.inttra.mercury.cloudsdk.database.impl.DefaultQuerySpec;
 import com.inttra.mercury.cloudsdk.database.impl.EnhancedDynamoRepository;
 import com.inttra.mercury.cloudsdk.database.model.CloudAttributeValue;
+import com.inttra.mercury.test.dynamodb.BaseDynamoDbIT;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeDefinition;
-import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
 import software.amazon.awssdk.services.dynamodb.model.DynamoDbException;
-import software.amazon.awssdk.services.dynamodb.model.KeySchemaElement;
-import software.amazon.awssdk.services.dynamodb.model.KeyType;
-import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
-import software.amazon.awssdk.services.dynamodb.model.ResourceInUseException;
-import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException;
-import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -42,54 +34,19 @@ import static org.assertj.core.api.Assertions.tuple;
 
 @Slf4j
 @Tag("integration")
-class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
+class EnhancedDynamoRepositoryIT extends BaseDynamoDbIT {
     
     private static final String TEST_TABLE_NAME = "TestTable";
     
-    private static EnhancedDynamoRepository<TestEntity, CompositeKey<String, String>> repository;
+    private EnhancedDynamoRepository<TestEntity, CompositeKey<String, String>> repository;
     
-    @BeforeAll
-    static void setupTableAndRepo() {
-        
-        createTableIfNotExists();
-        
-        log.info("Waiting for table to become ACTIVE...");
-        while (true) {
-            var status = dynamoDbClient.describeTable(r -> r.tableName("TestTable"))
-                .table().tableStatusAsString();
-            log.debug("Current table status: {}", status);
-            if ("ACTIVE".equals(status)) break;
-            try {
-                waitFor500ms();
-            } catch (InterruptedException e) {
-                log.error("Interrupted while waiting for table to become ACTIVE", e);
-                Thread.currentThread().interrupt();
-                throw new RuntimeException("Interrupted during table setup", e);
-            }
-        }
-        log.info("Table is ACTIVE.");
-        
-        DynamoDbEnhancedClient enhancedClient = DynamoDbEnhancedClient.builder()
-            .dynamoDbClient(dynamoDbClient)
-            .build();
+    @BeforeEach
+    void setupTableAndRepo() {
+        createTable(TEST_TABLE_NAME, TestEntity.class);
+        log.info("Table created: {}", TEST_TABLE_NAME);
         
         repository = createRepository(enhancedClient);
-        log.info("Repository initialized.");
-    }
-    
-    private static void waitFor500ms() throws InterruptedException {
-        Thread.sleep(500);
-    }
-    
-    @AfterAll
-    static void cleanupTable() {
-        // Delete the test table after all tests complete
-        try {
-            dynamoDbClient.deleteTable(r -> r.tableName("TestTable"));
-            log.info("Test table deleted successfully");
-        } catch (Exception e) {
-            log.warn("Error cleaning up test table", e);
-        }
+        log.info("Repository initialized successfully");
     }
     
     @AfterEach
@@ -103,34 +60,12 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
         } catch (Exception e) {
             log.warn("Error cleaning up test data", e);
         }
+        
+        // Delete the test table is handled by base class @AfterEach
     }
     
-    private static void createTableIfNotExists() {
-        try {
-            dynamoDbClient.describeTable(r -> r.tableName(EnhancedDynamoRepositoryIT.TEST_TABLE_NAME));
-            log.info("Table {} already exists", EnhancedDynamoRepositoryIT.TEST_TABLE_NAME);
-        } catch (ResourceNotFoundException e) {
-            try {
-                dynamoDbClient.createTable(CreateTableRequest.builder()
-                    .tableName(EnhancedDynamoRepositoryIT.TEST_TABLE_NAME)
-                    .keySchema(
-                        KeySchemaElement.builder().attributeName("pk").keyType(KeyType.HASH).build(),
-                        KeySchemaElement.builder().attributeName("sk").keyType(KeyType.RANGE).build())
-                    .attributeDefinitions(
-                        AttributeDefinition.builder().attributeName("pk").attributeType(ScalarAttributeType.S).build(),
-                        AttributeDefinition.builder().attributeName("sk").attributeType(ScalarAttributeType.S).build())
-                    .provisionedThroughput(
-                        ProvisionedThroughput.builder().readCapacityUnits(5L).writeCapacityUnits(5L).build())
-                    .build());
-                
-                log.info("Table {} created successfully", EnhancedDynamoRepositoryIT.TEST_TABLE_NAME);
-            } catch (ResourceInUseException ignored) {
-                log.info("Table {} is being created by another thread", EnhancedDynamoRepositoryIT.TEST_TABLE_NAME);
-            }
-        }
-    }
-    
-    private static EnhancedDynamoRepository<TestEntity, CompositeKey<String, String>> createRepository(DynamoDbEnhancedClient enhancedClient) {
+    private EnhancedDynamoRepository<TestEntity, CompositeKey<String, String>> createRepository(
+            software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient enhancedClient) {
         
         return new EnhancedDynamoRepository<>(
             dynamoDbClient,
@@ -141,6 +76,10 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
         );
     }
     
+    private CompositeKey<String, String> buildKey(final String partitionKey, final String sortKey) {
+        return new DefaultCompositeKey<>(partitionKey, sortKey);
+    }
+    
     @Nested
     class CrudOperationTests {
         
@@ -149,7 +88,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             TestEntity entity = new TestEntity("test-pk", "test-sk", "test-data");
             repository.save(entity);
             
-            Optional<TestEntity> found = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
+            Optional<TestEntity> found = repository.findById(buildKey(entity.getPartitionKey(), entity.getSortKey()));
             
             assertThat(found)
                 .isPresent()
@@ -167,7 +106,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             
             repository.delete(entity);
             
-            Optional<TestEntity> found = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
+            Optional<TestEntity> found = repository.findById(buildKey(entity.getPartitionKey(), entity.getSortKey()));
             assertThat(found).isEmpty();
         }
         
@@ -202,7 +141,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             assertThat(unprocessed).isEmpty();
             
             for (TestEntity e : items) {
-                assertThat(repository.findById(buildCompositeKey(e.getPartitionKey(), e.getSortKey())))
+                assertThat(repository.findById(buildKey(e.getPartitionKey(), e.getSortKey())))
                     .as("Entity with pk=%s, sk=%s should be present", e.getPartitionKey(), e.getSortKey())
                     .isPresent();
             }
@@ -219,7 +158,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             
             // Verify all items were saved
             items.forEach(item -> {
-                assertThat(repository.findById(buildCompositeKey(item.getPartitionKey(), item.getSortKey())))
+                assertThat(repository.findById(buildKey(item.getPartitionKey(), item.getSortKey())))
                     .as("Item with pk=%s should be present", item.getPartitionKey())
                     .isPresent();
             });
@@ -243,7 +182,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             
             // Verify data was overwritten since it's an update operation
             Optional<TestEntity> saved = repository.findById(
-                buildCompositeKey("pk-dup", "sk-dup")
+                buildKey("pk-dup", "sk-dup")
             );
             
             assertThat(saved)
@@ -291,7 +230,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             
             // Assert
             entities.forEach(entity ->
-                assertThat(repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey())))
+                assertThat(repository.findById(buildKey(entity.getPartitionKey(), entity.getSortKey())))
                     .isEmpty());
         }
     }
@@ -391,7 +330,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             
             // Act
             List<CompositeKey<String, String>> keys = IntStream.range(0, partitionKeys.size())
-                .mapToObj(i -> buildCompositeKey(partitionKeys.get(i), sortKeys.get(i)))
+                .mapToObj(i -> buildKey(partitionKeys.get(i), sortKeys.get(i)))
                 .toList();
             
             List<TestEntity> result = repository.batchGetByIds(keys);
@@ -417,7 +356,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             
             // Act
             List<CompositeKey<String, String>> keys = IntStream.range(0, partitionKeys.size())
-                .mapToObj(i -> buildCompositeKey(partitionKeys.get(i), sortKeys.get(i)))
+                .mapToObj(i -> buildKey(partitionKeys.get(i), sortKeys.get(i)))
                 .toList();
             List<TestEntity> result = repository.batchGetByIds(keys);
             
@@ -433,7 +372,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             
             // Act & Assert
             final List<CompositeKey<String, String>> keys = IntStream.range(0, sortKeys.size())
-                .mapToObj(i -> buildCompositeKey(
+                .mapToObj(i -> buildKey(
                     i < partitionKeys.size() ? partitionKeys.get(i) : null,
                     i < sortKeys.size() ? sortKeys.get(i) : null
                 ))
@@ -448,7 +387,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
         void shouldThrowIfPartitionKeysIsNull() {
             // Arrange
             List<CompositeKey<String, String>> keys = List.of(
-                buildCompositeKey(null, "sk1")
+                buildKey(null, "sk1")
             );
             
             // Act & Assert
@@ -461,7 +400,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
         void shouldThrowIfSortKeysIsNull() {
             // Arrange
             List<CompositeKey<String, String>> keys = List.of(
-                buildCompositeKey("pk1", null)
+                buildKey("pk1", null)
             );
             
             // Act & Assert
@@ -500,7 +439,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             // Assert
             for (TestEntity item : items) {
                 final Optional<TestEntity> found = repository.findById(
-                    buildCompositeKey(item.getPartitionKey(), item.getSortKey())
+                    buildKey(item.getPartitionKey(), item.getSortKey())
                 );
                 assertThat(found)
                     .as("Item with pk=%s, sk=%s should be deleted", item.getPartitionKey(), item.getSortKey())
@@ -553,7 +492,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             // Assert
             for (final TestEntity item : items) {
                 final Optional<TestEntity> found = repository.findById(
-                    buildCompositeKey(item.getPartitionKey(), item.getSortKey())
+                    buildKey(item.getPartitionKey(), item.getSortKey())
                 );
                 assertThat(found)
                     .as("Item with pk=%s, sk=%s should be deleted", item.getPartitionKey(), item.getSortKey())
@@ -577,7 +516,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             // Act
             repository.save(entity);
             final Optional<TestEntity> loaded = repository.findById(
-                buildCompositeKey(entity.getPartitionKey(), entity.getSortKey())
+                buildKey(entity.getPartitionKey(), entity.getSortKey())
             );
 
             // Assert
@@ -607,7 +546,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             
             // Act
             repository.save(entity);
-            final Optional<TestEntity> loaded = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
+            final Optional<TestEntity> loaded = repository.findById(buildKey(entity.getPartitionKey(), entity.getSortKey()));
             
             // Assert
             assertThat(loaded).isPresent();
@@ -629,7 +568,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
         
         // Act
         repository.save(entity);
-        final Optional<TestEntity> loaded = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
+        final Optional<TestEntity> loaded = repository.findById(buildKey(entity.getPartitionKey(), entity.getSortKey()));
         
         // Assert
         assertThat(loaded).isPresent();
@@ -662,7 +601,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             
             // Act
             repository.save(entity);
-            final Optional<TestEntity> loaded = repository.findById(buildCompositeKey(entity.getPartitionKey(), entity.getSortKey()));
+            final Optional<TestEntity> loaded = repository.findById(buildKey(entity.getPartitionKey(), entity.getSortKey()));
             
             // Assert
             assertThat(loaded).isPresent();
@@ -683,7 +622,7 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoIT {
             // Act
             repository.save(entity);
             final Optional<TestEntity> loaded = repository.findById(
-                buildCompositeKey(entity.getPartitionKey(), entity.getSortKey())
+                buildKey(entity.getPartitionKey(), entity.getSortKey())
             );
             
             // Assert
