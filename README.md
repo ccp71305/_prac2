@@ -190,11 +190,6 @@ Changes in this version are:
 4. cloud-sdk-aws pom updated to have explicit Netty 4.1.122 version dependencies to avoid Netty CVE from 2.30.24 
 
 ### Commons v1.0.10-SNAPSHOT
-This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
-This branch is not yet merged to the main branch.
-This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
-Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
-
 Changes in this version are:
 1. Added NullifyEmptyStringConverter to handle empty strings. 1.x API used to silently convert empty strings to nulls, 
 while 2.x API does not. The converter will be used with @DynamoDbConvertedBy annotation on the bean fields to maintain the same behavior as before.
@@ -203,6 +198,19 @@ the Jetty version used by Dropwizard 4.x. This was causing runtime issues in run
 3. Updated Integration tests of cloud-sdk-aws module to use the dynamo-integration-test module.
 4. Deleted old DynamoDB Local jar files from the cloud-sdk-aws module which were used for running Integration tests and not needed
 after integrating with the dynamo-integration-test module.
+
+### Commons v1.0.11-SNAPSHOT
+This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
+This branch is not yet merged to the main branch.
+This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
+Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
+
+Changes in this version are:
+1. Netty version updated to 4.1.124.Final to resolve HIGH OWASP vulnerability in cloud-sdk-aws module.
+2. Exclude jackson-databind from DynamoDBLocal dependency and add dropwizard compatible jackson-databind version 
+in dynamo-integration-test module.
+3. Updated jackson-dataformat-csv version to 2.17.2 to match the version brought in by dropwizard-core:4.0.10
+4. Update jackson-datatype-joda version to 2.17.2 to match the version brought in by dropwizard-core:4.0.10
 
 ---
 
