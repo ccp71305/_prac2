@@ -10,7 +10,6 @@ import com.inttra.mercury.cloudsdk.database.impl.StandardDynamoRepository;
 import com.inttra.mercury.cloudsdk.database.model.ReflectionEntityMapper;
 import com.inttra.mercury.cloudsdk.database.util.DynamoDbKeyExtractor;
 import lombok.extern.slf4j.Slf4j;
-import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.core.retry.RetryMode;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
@@ -289,20 +288,14 @@ public final class DynamoRepositoryFactory {
     }
     
     /**
-     * Creates a default DynamoDB client with predefined configurations.
-     * This client is configured with default region, credentials provider, 
-     * connection timeout, socket timeout, and connection acquisition timeout.
+     * Creates and returns a default instance of {@link DynamoDbClient}.
+     * The client is configured using the default settings for connecting
+     * to the AWS DynamoDB service.
      *
-     * @return a {@link DynamoDbClient} instance with default configurations
-     * @since 1.0
+     * @return A new instance of {@link DynamoDbClient} with default configuration.
      */
-    private static DynamoDbClient createDefaultDynamoClient() {
-        var builder = DynamoDbClient.builder()
-            .region(DEFAULT_REGION)
-            .credentialsProvider(DefaultCredentialsProvider.create())
-            .overrideConfiguration(createDefaultOverrideConfig())
-            .httpClient(createHttpClient());
-        return builder.build();
+    public static DynamoDbClient createDefaultDynamoClient() {
+        return DynamoDbClient.create();
     }
     
     /**
@@ -317,7 +310,7 @@ public final class DynamoRepositoryFactory {
      *                                  credentials provider, or endpoint override is invalid
      * @since 1.0
      */
-    private static DynamoDbClient createDynamoDbClient(DynamoDbClientConfig config) {
+    public static DynamoDbClient createDynamoDbClient(DynamoDbClientConfig config) {
         
         var builder = DynamoDbClient.builder()
             .region(config.getRegion().getRegionDelegate())
@@ -345,7 +338,7 @@ public final class DynamoRepositoryFactory {
      * @throws IllegalArgumentException if the {@code config} is null
      * @since 1.0
      */
-    private static ClientOverrideConfiguration createOverrideConfig(DynamoDbClientConfig config) {
+    public static ClientOverrideConfiguration createOverrideConfig(DynamoDbClientConfig config) {
         ClientOverrideConfiguration.Builder overrideBuilder = ClientOverrideConfiguration.builder();
         
         Optional.ofNullable(config.getClientExecutionTimeout())
@@ -370,7 +363,7 @@ public final class DynamoRepositoryFactory {
      * @return a {@link ClientOverrideConfiguration} instance with default settings
      * @since 1.0
      */
-    private static ClientOverrideConfiguration createDefaultOverrideConfig() {
+    public static ClientOverrideConfiguration createDefaultOverrideConfig() {
         return ClientOverrideConfiguration.builder()
             .retryStrategy(DefaultRetryStrategy.standardStrategyBuilder().build())
             .build();
