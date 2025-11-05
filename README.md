@@ -200,17 +200,22 @@ the Jetty version used by Dropwizard 4.x. This was causing runtime issues in run
 after integrating with the dynamo-integration-test module.
 
 ### Commons v1.0.11-SNAPSHOT
-This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
-This branch is not yet merged to the main branch.
-This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
-Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
-
 Changes in this version are:
 1. Netty version updated to 4.1.124.Final to resolve HIGH OWASP vulnerability in cloud-sdk-aws module.
 2. Exclude jackson-databind from DynamoDBLocal dependency and add dropwizard compatible jackson-databind version 
 in dynamo-integration-test module.
 3. Updated jackson-dataformat-csv version to 2.17.2 to match the version brought in by dropwizard-core:4.0.10
 4. Update jackson-datatype-joda version to 2.17.2 to match the version brought in by dropwizard-core:4.0.10
+
+### Commons v1.0.12-SNAPSHOT
+This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
+This branch is not yet merged to the main branch.
+This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
+Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
+
+Changes in this version are:
+1. Updated DynamoDbTableCommand for easy subclassing and wrapper for Dynamo table, index, streaming and ttl creation
+2. Fixed EntityTableMetadata to ensure proper ordering of KeySchema elements (HASH then RANGE)
 
 ---
 
