@@ -639,6 +639,27 @@ class EntityTableMetadataTest {
                 .hasMessageContaining("Multiple partition keys found");
         }
         
+        @Test
+        void shouldRejectDuplicateSortKeys() {
+            @Table(name = "test")
+            class DuplicateSortKeys {
+                private String id;
+                private String sort1;
+                private String sort2;
+                
+                @DynamoDbPartitionKey
+                public String getId() { return id; }
+                @DynamoDbSortKey
+                public String getSort1() { return sort1; }
+                @DynamoDbSortKey
+                public String getSort2() { return sort2; }
+            }
+            
+            assertThatThrownBy(() -> EntityTableMetadata.fromEntityClass(DuplicateSortKeys.class))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Multiple sort keys found");
+        }
+        
         @Table(name = "NoPartitionKeyTable")
         static class NoPartitionKeyEntity {
             private String id;
@@ -651,6 +672,172 @@ class EntityTableMetadataTest {
             assertThatThrownBy(() -> EntityTableMetadata.fromEntityClass(NoPartitionKeyEntity.class))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("No partition key found");
+        }
+    }
+    
+    @Nested
+    class KeySchemaOrderingTests {
+        
+        @Table(name = "test")
+        static class CompositeKeyEntity {
+            private String hashKey;
+            private String entityId;
+            
+            @DynamoDbPartitionKey
+            public String getHashKey() { return hashKey; }
+            
+            @DynamoDbSortKey
+            public String getEntityId() { return entityId; }
+        }
+        
+        @Table(name = "test")
+        static class ReversedMethodOrderEntity {
+            private String sortKey;
+            private String partitionKey;
+            
+            @DynamoDbSortKey
+            public String getSortKey() { return sortKey; }
+            
+            @DynamoDbPartitionKey
+            public String getPartitionKey() { return partitionKey; }
+        }
+        
+        @Test
+        void shouldAlwaysPlaceHashKeyFirstInKeySchema() {
+            EntityTableMetadata metadata = EntityTableMetadata.fromEntityClass(CompositeKeyEntity.class);
+            
+            assertThat(metadata.getKeySchema()).hasSize(2);
+            assertThat(metadata.getKeySchema().get(0).keyType().toString()).isEqualTo("HASH");
+            assertThat(metadata.getKeySchema().get(0).attributeName()).isEqualTo("hashKey");
+            assertThat(metadata.getKeySchema().get(1).keyType().toString()).isEqualTo("RANGE");
+            assertThat(metadata.getKeySchema().get(1).attributeName()).isEqualTo("entityId");
+        }
+        
+        @Test
+        void shouldMaintainCorrectOrderRegardlessOfMethodDeclarationOrder() {
+            EntityTableMetadata metadata = EntityTableMetadata.fromEntityClass(ReversedMethodOrderEntity.class);
+            
+            assertThat(metadata.getKeySchema()).hasSize(2);
+            assertThat(metadata.getKeySchema().get(0).keyType().toString()).isEqualTo("HASH");
+            assertThat(metadata.getKeySchema().get(0).attributeName()).isEqualTo("partitionKey");
+            assertThat(metadata.getKeySchema().get(1).keyType().toString()).isEqualTo("RANGE");
+            assertThat(metadata.getKeySchema().get(1).attributeName()).isEqualTo("sortKey");
+        }
+        
+        @Test
+        void shouldHandlePartitionKeyOnlyWithCorrectOrdering() {
+            @Table(name = "test")
+            class PartitionKeyOnlyEntity {
+                private String id;
+                
+                @DynamoDbPartitionKey
+                public String getId() { return id; }
+            }
+            
+            EntityTableMetadata metadata = EntityTableMetadata.fromEntityClass(PartitionKeyOnlyEntity.class);
+            
+            assertThat(metadata.getKeySchema()).hasSize(1);
+            assertThat(metadata.getKeySchema().get(0).keyType().toString()).isEqualTo("HASH");
+            assertThat(metadata.getKeySchema().get(0).attributeName()).isEqualTo("id");
+        }
+    }
+    
+    @Nested
+    class GsiAttributeDefinitionTests {
+        
+        @Table(name = "test")
+        static class EntityWithGsiKeys {
+            private String hashKey;
+            private String principalId;
+            private String category;
+            private Long timestamp;
+            
+            @DynamoDbPartitionKey
+            public String getHashKey() { return hashKey; }
+            
+            @DynamoDbSecondaryPartitionKey(indexNames = "PrincipalIdIndex")
+            public String getPrincipalId() { return principalId; }
+            
+            @DynamoDbSecondaryPartitionKey(indexNames = "CategoryIndex")
+            public String getCategory() { return category; }
+            
+            @DynamoDbSecondarySortKey(indexNames = "CategoryIndex")
+            public Long getTimestamp() { return timestamp; }
+        }
+        
+        @Table(name = "test")
+        static class EntityWithSharedAttribute {
+            private String id;
+            private String sharedKey;
+            
+            @DynamoDbPartitionKey
+            public String getId() { return id; }
+            
+            @DynamoDbSortKey
+            @DynamoDbSecondaryPartitionKey(indexNames = "SharedIndex")
+            public String getSharedKey() { return sharedKey; }
+        }
+        
+        @Test
+        void shouldIncludeGsiKeysInAttributeDefinitions() {
+            EntityTableMetadata metadata = EntityTableMetadata.fromEntityClass(EntityWithGsiKeys.class);
+            
+            assertThat(metadata.getAttributeDefinitions()).hasSize(4);
+            assertThat(metadata.getAttributeDefinitions())
+                .anySatisfy(attr -> {
+                    assertThat(attr.attributeName()).isEqualTo("hashKey");
+                    assertThat(attr.attributeType()).isEqualTo(ScalarAttributeType.S);
+                })
+                .anySatisfy(attr -> {
+                    assertThat(attr.attributeName()).isEqualTo("principalId");
+                    assertThat(attr.attributeType()).isEqualTo(ScalarAttributeType.S);
+                })
+                .anySatisfy(attr -> {
+                    assertThat(attr.attributeName()).isEqualTo("category");
+                    assertThat(attr.attributeType()).isEqualTo(ScalarAttributeType.S);
+                })
+                .anySatisfy(attr -> {
+                    assertThat(attr.attributeName()).isEqualTo("timestamp");
+                    assertThat(attr.attributeType()).isEqualTo(ScalarAttributeType.N);
+                });
+        }
+        
+        @Test
+        void shouldNotDuplicateAttributeDefinitionsForSharedKeys() {
+            EntityTableMetadata metadata = EntityTableMetadata.fromEntityClass(EntityWithSharedAttribute.class);
+            
+            assertThat(metadata.getAttributeDefinitions()).hasSize(2);
+            assertThat(metadata.getAttributeDefinitions())
+                .anySatisfy(attr -> assertThat(attr.attributeName()).isEqualTo("id"))
+                .anySatisfy(attr -> assertThat(attr.attributeName()).isEqualTo("sharedKey"));
+        }
+        
+        @Test
+        void shouldIncludeGsiSortKeyInAttributeDefinitions() {
+            @Table(name = "test")
+            class EntityWithGsiSortKey {
+                private String id;
+                private String gsiPk;
+                private Long gsiSk;
+                
+                @DynamoDbPartitionKey
+                public String getId() { return id; }
+                
+                @DynamoDbSecondaryPartitionKey(indexNames = "TestIndex")
+                public String getGsiPk() { return gsiPk; }
+                
+                @DynamoDbSecondarySortKey(indexNames = "TestIndex")
+                public Long getGsiSk() { return gsiSk; }
+            }
+            
+            EntityTableMetadata metadata = EntityTableMetadata.fromEntityClass(EntityWithGsiSortKey.class);
+            
+            assertThat(metadata.getAttributeDefinitions()).hasSize(3);
+            assertThat(metadata.getAttributeDefinitions())
+                .anySatisfy(attr -> {
+                    assertThat(attr.attributeName()).isEqualTo("gsiSk");
+                    assertThat(attr.attributeType()).isEqualTo(ScalarAttributeType.N);
+                });
         }
     }
     

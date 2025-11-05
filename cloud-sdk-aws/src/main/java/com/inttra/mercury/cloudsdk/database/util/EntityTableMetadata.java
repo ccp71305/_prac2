@@ -163,52 +163,66 @@ public final class EntityTableMetadata {
 
     private static List<KeySchemaElement> extractKeySchema(final Class<?> entityClass) {
         
-        final var keySchema = new ArrayList<KeySchemaElement>();
+        KeySchemaElement partitionKey = null;
+        KeySchemaElement sortKey = null;
         
         // check fields
         for (final var field : entityClass.getDeclaredFields()) {
             if (field.isAnnotationPresent(DynamoDbPartitionKey.class)) {
-                keySchema.add(KeySchemaElement.builder()
+                if (partitionKey != null) {
+                    throw new IllegalArgumentException("Multiple partition keys found in " + entityClass.getName());
+                }
+                partitionKey = KeySchemaElement.builder()
                     .attributeName(field.getName())
                     .keyType(KeyType.HASH)
-                    .build());
+                    .build();
             }
             if (field.isAnnotationPresent(DynamoDbSortKey.class)) {
-                keySchema.add(KeySchemaElement.builder()
+                if (sortKey != null) {
+                    throw new IllegalArgumentException("Multiple sort keys found in " + entityClass.getName());
+                }
+                sortKey = KeySchemaElement.builder()
                     .attributeName(field.getName())
                     .keyType(KeyType.RANGE)
-                    .build());
+                    .build();
             }
         }
         
         // check methods 
         for (final var method : entityClass.getDeclaredMethods()) {
             if (method.isAnnotationPresent(DynamoDbPartitionKey.class)) {
+                if (partitionKey != null) {
+                    throw new IllegalArgumentException("Multiple partition keys found in " + entityClass.getName());
+                }
                 // Use property name from getter (e.g., getId -> id)
                 String propertyName = extractPropertyNameFromGetter(method.getName());
-                keySchema.add(KeySchemaElement.builder()
+                partitionKey = KeySchemaElement.builder()
                     .attributeName(propertyName)
                     .keyType(KeyType.HASH)
-                    .build());
+                    .build();
             }
             if (method.isAnnotationPresent(DynamoDbSortKey.class)) {
+                if (sortKey != null) {
+                    throw new IllegalArgumentException("Multiple sort keys found in " + entityClass.getName());
+                }
                 String propertyName = extractPropertyNameFromGetter(method.getName());
-                keySchema.add(KeySchemaElement.builder()
+                sortKey = KeySchemaElement.builder()
                     .attributeName(propertyName)
                     .keyType(KeyType.RANGE)
-                    .build());
+                    .build();
             }
         }
         
-        // Check for duplicate partition keys 
-        long partitionKeyCount = keySchema.stream()
-            .filter(k -> k.keyType() == KeyType.HASH).count();   
-        
-        if (partitionKeyCount == 0) {
+        // Validate partition key exists
+        if (partitionKey == null) {
             throw new IllegalArgumentException("No partition key found in " + entityClass.getName());
         }
-        if (partitionKeyCount > 1) {
-            throw new IllegalArgumentException("Multiple partition keys found in " + entityClass.getName());
+        
+        // Build key schema with proper ordering: HASH first, RANGE second
+        final var keySchema = new ArrayList<KeySchemaElement>();
+        keySchema.add(partitionKey);  // HASH key ALWAYS first
+        if (sortKey != null) {
+            keySchema.add(sortKey);    // RANGE key second (if present)
         }
         
         return keySchema;
@@ -227,12 +241,12 @@ public final class EntityTableMetadata {
     
     /**
      * Extracts a list of attribute definitions from the specified entity class by analyzing
-     * its fields and identifying those annotated with DynamoDB key annotations.
+     * its fields and methods to identify those annotated with DynamoDB key annotations.
      *
-     * This method specifically processes fields annotated with {@link DynamoDbPartitionKey}
-     * or {@link DynamoDbSortKey}, maps their Java types to the corresponding
-     * {@link ScalarAttributeType}, and creates {@link AttributeDefinition} objects
-     * for each of these fields.
+     * This method processes fields and methods annotated with {@link DynamoDbPartitionKey},
+     * {@link DynamoDbSortKey}, {@link DynamoDbSecondaryPartitionKey}, or {@link DynamoDbSecondarySortKey},
+     * maps their Java types to the corresponding {@link ScalarAttributeType}, and creates
+     * {@link AttributeDefinition} objects for each of these attributes.
      *
      * @param entityClass the entity class to extract attribute definitions from;
      *                    must not be {@code null}.
@@ -241,26 +255,45 @@ public final class EntityTableMetadata {
      */
     private static List<AttributeDefinition> extractAttributeDefinitions(final Class<?> entityClass) {
         final var attributes = new ArrayList<AttributeDefinition>();
+        final var attributeNames = new java.util.HashSet<String>(); // Track to avoid duplicates
         
-        // Check fields
+        // Check fields for primary keys
         for (final var field : entityClass.getDeclaredFields()) {
-            if (field.isAnnotationPresent(DynamoDbPartitionKey.class) || field.isAnnotationPresent(DynamoDbSortKey.class)) {
+            if (field.isAnnotationPresent(DynamoDbPartitionKey.class) 
+                || field.isAnnotationPresent(DynamoDbSortKey.class)) {
                 ScalarAttributeType attributeType = mapJavaTypeToScalarAttributeType(field.getType());
-                attributes.add(AttributeDefinition.builder()
-                    .attributeName(field.getName())
-                    .attributeType(attributeType)
-                    .build());
+                String attrName = field.getName();
+                if (attributeNames.add(attrName)) {
+                    attributes.add(AttributeDefinition.builder()
+                        .attributeName(attrName)
+                        .attributeType(attributeType)
+                        .build());
+                }
             }
         }
         
-        // Check methods (for AWS SDK v2 Enhanced Client)
+        // Check methods for primary keys AND GSI keys
         for (final var method : entityClass.getDeclaredMethods()) {
             if (method.getReturnType() == void.class) {
                 continue; // skip void methods
             }
-            if (method.isAnnotationPresent(DynamoDbPartitionKey.class) || method.isAnnotationPresent(DynamoDbSortKey.class)) {
-                ScalarAttributeType attrType = mapJavaTypeToScalarAttributeType(method.getReturnType());
-                String propertyName = extractPropertyNameFromGetter(method.getName());
+            
+            String propertyName = extractPropertyNameFromGetter(method.getName());
+            ScalarAttributeType attrType = null;
+            
+            // Primary keys
+            if (method.isAnnotationPresent(DynamoDbPartitionKey.class) 
+                || method.isAnnotationPresent(DynamoDbSortKey.class)) {
+                attrType = mapJavaTypeToScalarAttributeType(method.getReturnType());
+            }
+            // GSI keys
+            else if (method.isAnnotationPresent(DynamoDbSecondaryPartitionKey.class) 
+                || method.isAnnotationPresent(DynamoDbSecondarySortKey.class)) {
+                attrType = mapJavaTypeToScalarAttributeType(method.getReturnType());
+            }
+            
+            // Add if we found a key annotation and haven't already added this attribute
+            if (attrType != null && attributeNames.add(propertyName)) {
                 attributes.add(AttributeDefinition.builder()
                     .attributeName(propertyName)
                     .attributeType(attrType)
