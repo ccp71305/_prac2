@@ -220,14 +220,22 @@ in dynamo-integration-test module.
 4. Update jackson-datatype-joda version to 2.17.2 to match the version brought in by dropwizard-core:4.0.10
 
 ### Commons v1.0.12-SNAPSHOT
+Changes in this version are:
+1. Updated DynamoDbTableCommand for easy subclassing and wrapper for Dynamo table, index, streaming and ttl creation
+2. Fixed EntityTableMetadata to ensure proper ordering of KeySchema elements (HASH then RANGE)
+
+### Commons v1.0.13-SNAPSHOT
 This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
 This branch is not yet merged to the main branch.
 This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
 Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
 
 Changes in this version are:
-1. Updated DynamoDbTableCommand for easy subclassing and wrapper for Dynamo table, index, streaming and ttl creation
-2. Fixed EntityTableMetadata to ensure proper ordering of KeySchema elements (HASH then RANGE)
+1. Refactored DynamoDbTableCommand for easy use by subclassing
+2. Added BaseDynamoDbConfig as a ready to use drop in POJO for application config.yaml for 
+with in-built toClientConfigBuilder() which will return the DynamoDbClientConfig.Builder for 
+easy use by client applications
+3. included test in the TABLE_PREFIX_PATTERN as many CVT tables have _test_ not _cvt_
 
 ---
 
