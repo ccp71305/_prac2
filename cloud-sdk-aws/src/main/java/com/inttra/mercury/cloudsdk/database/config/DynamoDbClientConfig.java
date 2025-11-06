@@ -189,7 +189,7 @@ public class DynamoDbClientConfig extends BaseAwsConfig {
      * The regular expression pattern for validating table prefixes.
      * Ensures that the table prefix matches one of the allowed prefixes.
      */
-    private static final String TABLE_PREFIX_PATTERN = "^(inttra2?|inttra)_(prod|qa|int|cvt)_.*";
+    private static final String TABLE_PREFIX_PATTERN = "^(inttra2?|inttra)_(prod|qa|int|test|cvt)_.*";
 
     
     
