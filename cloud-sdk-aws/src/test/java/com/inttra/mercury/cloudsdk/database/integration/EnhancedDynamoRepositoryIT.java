@@ -22,7 +22,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -632,6 +634,223 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoDbIT {
             } else {
                 assertThat(loaded.get().getOffsetDateTime()).isEqualTo(testValue);
             }
+        }
+    }
+    
+    @Nested
+    class UpdateOperationTests {
+        
+        @Test
+        void shouldUpdateExistingItemWithNullSkipping() {
+            // Arrange - save initial entity
+            final TestEntity originalEntity = new TestEntity("update-pk", "update-sk", "original-data");
+            originalEntity.setGsiPk("gsi-original");
+            originalEntity.setCreatedAt(new Date());
+            repository.save(originalEntity);
+            
+            // Act - update with null data field (should skip null)
+            final TestEntity updateEntity = new TestEntity("update-pk", "update-sk", null);
+            updateEntity.setGsiPk("gsi-updated");
+            repository.update(updateEntity);
+            
+            // Assert - data should remain, gsiPk should be updated
+            final Optional<TestEntity> result = repository.findById(buildKey("update-pk", "update-sk"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("original-data"); // Preserved
+                    assertThat(e.getGsiPk()).isEqualTo("gsi-updated"); // Updated
+                    assertThat(e.getCreatedAt()).isNotNull(); // Preserved
+                });
+        }
+        
+        @Test
+        void shouldUpdateNonNullAttributesOnly() {
+            // Arrange
+            final TestEntity original = new TestEntity("upd-pk-2", "upd-sk-2", "initial");
+            original.setGsiPk("gsi-initial");
+            original.setOffsetDateTime(OffsetDateTime.now());
+            repository.save(original);
+            
+            // Act - update only gsiPk
+            final TestEntity partial = new TestEntity("upd-pk-2", "upd-sk-2", null);
+            partial.setGsiPk("gsi-modified");
+            repository.update(partial);
+            
+            // Assert
+            final Optional<TestEntity> result = repository.findById(buildKey("upd-pk-2", "upd-sk-2"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("initial"); // Preserved
+                    assertThat(e.getGsiPk()).isEqualTo("gsi-modified"); // Updated
+                    assertThat(e.getOffsetDateTime()).isNotNull(); // Preserved
+                });
+        }
+        
+        @Test
+        void shouldCreateItemIfNotExistsOnUpdate() {
+            // Arrange - no existing item
+            final TestEntity newEntity = new TestEntity("new-pk", "new-sk", "new-data");
+            newEntity.setGsiPk("new-gsi");
+            
+            // Act - update (upsert semantics)
+            repository.update(newEntity);
+            
+            // Assert - item should be created
+            final Optional<TestEntity> result = repository.findById(buildKey("new-pk", "new-sk"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("new-data");
+                    assertThat(e.getGsiPk()).isEqualTo("new-gsi");
+                });
+        }
+    }
+    
+    @Nested
+    class SaveVsUpdateSemanticTests {
+        
+        @Test
+        void shouldOverwriteAllAttributesOnSave() {
+            // Arrange
+            final TestEntity original = new TestEntity("sem-pk", "sem-sk", "original");
+            original.setGsiPk("gsi-original");
+            repository.save(original);
+            
+            // Act - save new version without gsiPk
+            final TestEntity newVersion = new TestEntity("sem-pk", "sem-sk", "updated");
+            repository.save(newVersion);
+            
+            // Assert - gsiPk should be null (overwritten)
+            final Optional<TestEntity> result = repository.findById(buildKey("sem-pk", "sem-sk"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("updated");
+                    assertThat(e.getGsiPk()).isNull(); // Overwritten
+                });
+        }
+        
+        @Test
+        void shouldPreserveNullAttributesOnUpdate() {
+            // Arrange
+            final TestEntity original = new TestEntity("pres-pk", "pres-sk", "original");
+            original.setGsiPk("gsi-preserved");
+            repository.save(original);
+            
+            // Act - update without gsiPk (null)
+            final TestEntity partial = new TestEntity("pres-pk", "pres-sk", "updated");
+            repository.update(partial);
+            
+            // Assert - gsiPk should be preserved
+            final Optional<TestEntity> result = repository.findById(buildKey("pres-pk", "pres-sk"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("updated");
+                    assertThat(e.getGsiPk()).isEqualTo("gsi-preserved"); // Preserved
+                });
+        }
+        
+        @Test
+        void shouldPreserveNullListOnUpdate() {
+            // Arrange - save entity with List
+            final TestEntity original = new TestEntity("list-pk", "list-sk", "data");
+            original.setTags(List.of("tag1", "tag2", "tag3"));
+            original.setGsiPk("gsi-value");
+            repository.save(original);
+            
+            // Act - update with null List (should preserve due to @DynamoDbIgnoreNulls)
+            final TestEntity update = new TestEntity("list-pk", "list-sk", "updated-data");
+            update.setGsiPk("gsi-updated");
+            // tags is null
+            repository.update(update);
+            
+            // Assert - List should be preserved due to @DynamoDbIgnoreNulls annotation
+            final Optional<TestEntity> result = repository.findById(buildKey("list-pk", "list-sk"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("updated-data");
+                    assertThat(e.getGsiPk()).isEqualTo("gsi-updated");
+                    assertThat(e.getTags()).isNotNull()
+                        .containsExactly("tag1", "tag2", "tag3"); // Preserved
+                });
+        }
+        
+        @Test
+        void shouldPreserveNullMapOnUpdate() {
+            // Arrange - save entity with Map
+            final TestEntity original = new TestEntity("map-pk", "map-sk", "data");
+            final Map<String, String> attrs = new HashMap<>();
+            attrs.put("key1", "value1");
+            attrs.put("key2", "value2");
+            original.setAttributes(attrs);
+            original.setGsiPk("gsi-value");
+            repository.save(original);
+            
+            // Act - update with null Map (should preserve due to @DynamoDbIgnoreNulls)
+            final TestEntity update = new TestEntity("map-pk", "map-sk", "updated-data");
+            update.setGsiPk("gsi-updated");
+            // attributes is null
+            repository.update(update);
+            
+            // Assert - Map should be preserved due to @DynamoDbIgnoreNulls annotation
+            final Optional<TestEntity> result = repository.findById(buildKey("map-pk", "map-sk"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("updated-data");
+                    assertThat(e.getGsiPk()).isEqualTo("gsi-updated");
+                    assertThat(e.getAttributes()).isNotNull()
+                        .hasSize(2)
+                        .containsEntry("key1", "value1")
+                        .containsEntry("key2", "value2"); // Preserved
+                });
+        }
+        
+        @Test
+        void shouldPreserveBothListAndMapOnUpdate() {
+            // Arrange - save entity with both List and Map
+            final TestEntity original = new TestEntity("complex-pk", "complex-sk", "original");
+            original.setTags(List.of("alpha", "beta"));
+            final Map<String, String> attrs = new HashMap<>();
+            attrs.put("color", "blue");
+            attrs.put("size", "large");
+            original.setAttributes(attrs);
+            repository.save(original);
+            
+            // Act - update only data field, null List and Map
+            final TestEntity update = new TestEntity("complex-pk", "complex-sk", "modified");
+            repository.update(update);
+            
+            // Assert - both List and Map should be preserved due to @DynamoDbIgnoreNulls
+            final Optional<TestEntity> result = repository.findById(buildKey("complex-pk", "complex-sk"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("modified");
+                    assertThat(e.getTags()).isNotNull()
+                        .containsExactly("alpha", "beta"); // Preserved
+                    assertThat(e.getAttributes()).isNotNull()
+                        .containsEntry("color", "blue")
+                        .containsEntry("size", "large"); // Preserved
+                });
+        }
+        
+        @Test
+        void shouldOverwriteListAndMapOnSave() {
+            // Arrange - save entity with List and Map
+            final TestEntity original = new TestEntity("ovr-pk", "ovr-sk", "original");
+            original.setTags(List.of("old1", "old2"));
+            original.setAttributes(Map.of("old", "value"));
+            repository.save(original);
+            
+            // Act - save (not update) with null List and Map
+            final TestEntity newVersion = new TestEntity("ovr-pk", "ovr-sk", "new");
+            repository.save(newVersion);
+            
+            // Assert - List and Map should be null (overwritten by save)
+            final Optional<TestEntity> result = repository.findById(buildKey("ovr-pk", "ovr-sk"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("new");
+                    assertThat(e.getTags()).isNull(); // Overwritten
+                    assertThat(e.getAttributes()).isNull(); // Overwritten
+                });
         }
     }
     

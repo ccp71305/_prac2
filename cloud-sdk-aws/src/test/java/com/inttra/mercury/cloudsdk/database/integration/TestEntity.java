@@ -8,6 +8,7 @@ import com.inttra.mercury.cloudsdk.database.converter.OffsetDateTimeTypeConverte
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbAttribute;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbConvertedBy;
+import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbIgnoreNulls;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSecondaryPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSecondarySortKey;
@@ -15,6 +16,8 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
 
 import java.time.OffsetDateTime;
 import java.util.Date;
+import java.util.List;
+import java.util.Map;
 
 @DynamoDbBean
 @Table(name = "TestTable", readCapacity = 10, writeCapacity = 20)
@@ -32,6 +35,10 @@ public class TestEntity implements CompositeKey<String, String> {
     private String gsiSk;
     
     private String data;
+    
+    private List<String> tags;
+    
+    private Map<String, String> attributes;
     
     
     @Override
@@ -106,6 +113,26 @@ public class TestEntity implements CompositeKey<String, String> {
         this.offsetDateTime = offsetDateTime;
     }
     
+    @DynamoDbIgnoreNulls
+    @DynamoDbAttribute("tags")
+    public List<String> getTags() {
+        return tags;
+    }
+    
+    public void setTags(List<String> tags) {
+        this.tags = tags;
+    }
+    
+    @DynamoDbIgnoreNulls
+    @DynamoDbAttribute("attributes")
+    public Map<String, String> getAttributes() {
+        return attributes;
+    }
+    
+    public void setAttributes(Map<String, String> attributes) {
+        this.attributes = attributes;
+    }
+    
     public void setPk(String pk) {
         this.pk = pk;
     }
@@ -148,12 +175,14 @@ public class TestEntity implements CompositeKey<String, String> {
             && java.util.Objects.equals(sk, that.sk)
             && java.util.Objects.equals(data, that.data)
             && java.util.Objects.equals(createdAt, that.createdAt)
-            && java.util.Objects.equals(offsetDateTime, that.offsetDateTime);
+            && java.util.Objects.equals(offsetDateTime, that.offsetDateTime)
+            && java.util.Objects.equals(tags, that.tags)
+            && java.util.Objects.equals(attributes, that.attributes);
     }
     
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(pk, sk, data, createdAt, offsetDateTime);
+        return java.util.Objects.hash(pk, sk, data, createdAt, offsetDateTime, tags, attributes);
     }
     
     @Override
@@ -166,6 +195,8 @@ public class TestEntity implements CompositeKey<String, String> {
             ", gsiSk='" + gsiSk + '\'' +
             ", createdAt=" + createdAt +
             ", offsetDateTime=" + offsetDateTime +
+            ", tags=" + tags +
+            ", attributes=" + attributes +
             '}';
     }
 }

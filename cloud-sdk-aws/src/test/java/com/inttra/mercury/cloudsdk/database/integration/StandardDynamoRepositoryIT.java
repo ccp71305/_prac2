@@ -555,6 +555,52 @@ class StandardDynamoRepositoryIT extends BaseDynamoDbIT {
         }
     }
     
+    @Nested
+    class UpdateOperationTests {
+        
+        @Test
+        void shouldUpdateItemUsingSaveSemantics() {
+            // Arrange - save initial entity
+            final TestEntity originalEntity = new TestEntity("std-upd-pk", "std-upd-sk", "original-data");
+            originalEntity.setGsiPk("gsi-original");
+            repository.save(originalEntity);
+            
+            // Act - update (StandardDynamoRepository uses save internally)
+            final TestEntity updateEntity = new TestEntity("std-upd-pk", "std-upd-sk", "updated-data");
+            updateEntity.setGsiPk("gsi-updated");
+            repository.update(updateEntity);
+            
+            // Assert
+            final Optional<TestEntity> result = repository.findById(buildKey("std-upd-pk", "std-upd-sk"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("updated-data");
+                    assertThat(e.getGsiPk()).isEqualTo("gsi-updated");
+                });
+        }
+        
+        @Test
+        void shouldOverwriteAttributesOnUpdate() {
+            // Arrange
+            final TestEntity original = new TestEntity("std-ovr-pk", "std-ovr-sk", "initial");
+            original.setGsiPk("gsi-initial");
+            repository.save(original);
+            
+            // Act - update without gsiPk
+            final TestEntity update = new TestEntity("std-ovr-pk", "std-ovr-sk", "modified");
+            repository.update(update);
+            
+            // Assert - StandardDynamoRepository overwrites (no null-skipping)
+            final Optional<TestEntity> result = repository.findById(buildKey("std-ovr-pk", "std-ovr-sk"));
+            assertThat(result).isPresent()
+                .hasValueSatisfying(e -> {
+                    assertThat(e.getData()).isEqualTo("modified");
+                    // Note: StandardDynamoRepository update = save, so null attributes are removed
+                    assertThat(e.getGsiPk()).isNull();
+                });
+        }
+    }
+    
     private CompositeKey<String, String> buildKey(final String partitionKey, final String sortKey) {
         return new DefaultCompositeKey<>(partitionKey, sortKey);
     }

@@ -51,6 +51,22 @@ public interface DatabaseRepository<T, ID extends EntityId> {
     <S extends T> S save(S item);
     
     /**
+     * Updates an existing entity in the database, skipping null scalar attributes.
+     * <p>
+     * This method performs an update operation that preserves scalar attributes which are null
+     * in the provided entity. Complex types (Lists, Maps, Sets) may be overwritten even if null.
+     * It is advised to have @DynamoDbIgnoreNulls annotation on such fields if you do not want
+     * them to be overwritten by DynamoDb if null.
+     * </p>
+     *
+     * @param item the entity to update
+     * @param <S>  the type of the entity
+     * @return the updated entity
+     * @since 1.0
+     */
+    <S extends T> S update(S item);
+    
+    /**
      * Saves an entity only if it does not already exist in the database.
      *
      * @param entity the entity to save

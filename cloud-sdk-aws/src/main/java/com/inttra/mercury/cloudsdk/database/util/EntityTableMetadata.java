@@ -449,18 +449,48 @@ public final class EntityTableMetadata {
             : name;
     }
     
+    /**
+     * Extracts the TTL attribute name from the entity class by finding the field annotated with {@code @TTL}.
+     * <p>
+     * The TTL field can be of Date type as long as it's converted to epoch seconds (Long) through:
+     * <ul>
+     *   <li>Date type with {@code @DynamoDbConvertedBy(DateEpochSecondAttributeConverter.class)}</li>
+     *   <li>Other temporal types with appropriate converters that produce epoch seconds</li>
+     * </ul>
+     * DynamoDB requires TTL values to be stored as epoch seconds (Number type).
+     * </p>
+     * <p>
+     * Note: For Date, Instant, and OffsetDateTime types, this method only validates the field type
+     * is one of the commonly used temporal types. It delegates to the application to ensure proper
+     * converters (annotated with {@code @DynamoDbConvertedBy}) are configured to convert these types
+     * to epoch seconds. Enforcing converter validation at the library level would be too restrictive
+     * and prevent custom converter implementations.
+     * </p>
+     *
+     * @param entityClass the entity class to extract TTL attribute from; must not be null
+     * @return the TTL attribute name, or null if no field is annotated with @TTL
+     * @throws IllegalArgumentException if entityClass is null or if TTL field type is not supported
+     */
     private static String extractTtlAttributeName(final Class<?> entityClass) {
         if (entityClass == null) {
             throw new IllegalArgumentException("entityClass must not be null");
         }
         for (Field field : entityClass.getDeclaredFields()) {
-            TTL ttl = field.getAnnotation(TTL.class);
+            final TTL ttl = field.getAnnotation(TTL.class);
             if (ttl != null) {
-                // validate a field type 
-                if (!field.getType().equals(Long.class)) {
-                    throw new IllegalArgumentException("Field " + field.getName() + " of type " + field.getType() + " is annotated with @TTL but must be of type Long");
+                Class<?> type = field.getType();
+                boolean valid = false;
+                if (type == Long.class || type == long.class) {
+                    valid = true;
+                } else if (type == java.util.Date.class || type == java.time.Instant.class || type == java.time.OffsetDateTime.class) {
+                    // For temporal types, we trust the application has configured proper converters.
+                    // Validating for these types would be too restrictive here.
+                    valid = true;
                 }
-                
+                // Add more valid types if needed
+                if (!valid) {
+                    throw new IllegalArgumentException("TTL field '" + field.getName() + "'must be Long, or temporal fields.If temporal, it is assumed they have proper Converters. Found: " + type.getName());
+                }
                 // use annotation value if set, else field name 
                 return ttl.name().isEmpty() ? field.getName() : ttl.name();
             }

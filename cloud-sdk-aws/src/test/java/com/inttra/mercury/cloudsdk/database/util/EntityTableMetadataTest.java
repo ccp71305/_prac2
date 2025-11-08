@@ -437,6 +437,9 @@ class EntityTableMetadataTest {
                 // description, entityClass, expectedTtlField
                 Arguments.of("Default field name", DefaultTtl.class, "expiry"),
                 Arguments.of("Custom TTL name", CustomTtlName.class, "customExpiry"),
+                Arguments.of("Date type TTL", DateTtl.class, "expiryDate"),
+                Arguments.of("Instant type TTL", InstantTtl.class, "expiryInstant"),
+                Arguments.of("OffsetDateTime type TTL", OffsetDateTimeTtl.class, "expiryDateTime"),
                 Arguments.of("No TTL", NoTtl.class, null)
             );
         }
@@ -461,6 +464,39 @@ class EntityTableMetadataTest {
             public String getId() {
                 return id;
             }
+        }
+        
+        @Table(name = "test")
+        static class DateTtl {
+            private String id;
+            @DynamoDbPartitionKey
+            public String getId() {
+                return id;
+            }
+            @TTL
+            private java.util.Date expiryDate;
+        }
+        
+        @Table(name = "test")
+        static class InstantTtl {
+            private String id;
+            @DynamoDbPartitionKey
+            public String getId() {
+                return id;
+            }
+            @TTL
+            private java.time.Instant expiryInstant;
+        }
+        
+        @Table(name = "test")
+        static class OffsetDateTimeTtl {
+            private String id;
+            @DynamoDbPartitionKey
+            public String getId() {
+                return id;
+            }
+            @TTL
+            private java.time.OffsetDateTime expiryDateTime;
         }
         
         @Table(name = "test")
@@ -499,14 +535,14 @@ class EntityTableMetadataTest {
             
             assertThatThrownBy(() -> EntityTableMetadata.fromEntityClass(InvalidTtlType.class))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("must be of type Long");
+                .hasMessageContaining("must be Long, or temporal fields");
         }
         
         @Setter
         @Table(name = "InvalidTTLTable")
         static class InvalidTtlTypeEntity {
             @TTL
-            private String invalidTtlField; // Should be Long        
+            private String invalidTtlField; // Should be Long, Date, Instant, or OffsetDateTime        
             private String id;
             
             @DynamoDbPartitionKey
@@ -517,7 +553,25 @@ class EntityTableMetadataTest {
         void shouldThrowForInvalidTtlFieldType() {
             assertThatThrownBy(() -> EntityTableMetadata.fromEntityClass(InvalidTtlTypeEntity.class))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("must be of type Long");
+                .hasMessageContaining("must be Long, or temporal fields");
+        }
+        
+        @Test
+        void shouldRejectUnsupportedTtlTypes() {
+            @Table(name = "test")
+            class IntegerTtlType {
+                private String id;
+                @TTL
+                private Integer invalidType;
+                @DynamoDbPartitionKey
+                public String getId() {
+                    return id;
+                }
+            }
+            
+            assertThatThrownBy(() -> EntityTableMetadata.fromEntityClass(IntegerTtlType.class))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must be Long, or temporal fields");
         }
     }
     
