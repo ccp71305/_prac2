@@ -124,7 +124,7 @@ class DynamoDbClientConfigTest {
                 Arguments.of("inttra_int_", false, ""),   // valid
                 Arguments.of("inttra2_cvt_", false, ""),   // valid
                 Arguments.of("inttra2_test_", false, ""), // valid
-                Arguments.of("inttra2_test_registration", false, "") // valid
+                Arguments.of("inttra2_test_registration_", false, "") // valid
                 
             );
         }

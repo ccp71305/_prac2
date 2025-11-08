@@ -202,12 +202,19 @@ public class StandardDynamoRepository<T, ID extends EntityId>
      * Saves the specified item to the DynamoDB table. The item is first converted to a 
      * map of CloudAttributeValue using the configured EntityMapper, which is then 
      * transformed into AWS AttributeValue format before being persisted via a PutItemRequest.
+     * <p>
+     * This method performs a put operation without checking for existence. For conditional
+     * inserts, use {@link #saveIfNotExist(Object)}. For updating existing items with
+     * specific update expressions, use {@link #update(Object)}.
+     * </p>
      *
      * @param item the item to save; must not be null and must contain all required
      *             attributes as defined by the DynamoDB table schema
      * @throws IllegalArgumentException if the item is null or cannot be mapped to the
      *                                  required attribute structure
      * @throws RuntimeException if the DynamoDB client operation fails
+     * @see #saveIfNotExist(Object)
+     * @see #update(Object)
      */
     @Override
     public <S extends T> S save(final S item) {
@@ -242,13 +249,32 @@ public class StandardDynamoRepository<T, ID extends EntityId>
             throw new IllegalArgumentException("sort key cannot be null");
         }
         
-        PutItemRequest putItemRequest = PutItemRequest.builder()
+        final PutItemRequest putItemRequest = PutItemRequest.builder()
             .tableName(tableName)
             .item(itemAttributes)
             .build();
         
         dynamoDbClient.putItem(putItemRequest);
         return item;
+    }
+    
+    /**
+     * Updates the given item in the repository. This method replaces the existing
+     * record with the provided `item`, effectively treating it as a save operation.
+     *
+     * @param <S> the type of the item extending the base entity type.
+     * @param item the item to be updated; must not be null.
+     * @return the updated (or saved) item.
+     * @throws IllegalArgumentException if the provided item is null.
+     */
+    public <S extends T> S update(final S item) {
+        if (item == null) {
+            throw new IllegalArgumentException("item cannot be null");
+        }
+        
+        // For StandardDynamoRepository, update is equivalent to save
+        // since we use the low-level API without enhanced update features
+        return save(item);
     }
     
     /**

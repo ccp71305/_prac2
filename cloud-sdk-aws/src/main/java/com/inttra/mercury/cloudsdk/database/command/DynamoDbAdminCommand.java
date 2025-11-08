@@ -97,9 +97,13 @@ public class DynamoDbAdminCommand<T extends Configuration>
      * @param metadata  the entity table metadata
      */
     protected void createTableWithGsisIfNotExists(final EntityTableMetadata metadata) {
-        final String tableName = metadata.getTableName();
+        final String baseTableName = metadata.getTableName();
+        final String tablePrefix = (this.clientConfig != null && this.clientConfig.getTablePrefix() != null) 
+            ? this.clientConfig.getTablePrefix() 
+            : "";
+        final String tableName = tablePrefix + baseTableName;
         
-        log.info("TableName to create is {}", tableName);
+        log.info("TableName to create is {} (base: {}, prefix: '{}')", tableName, baseTableName, tablePrefix);
         
         final DynamoDbClient client = createDynamoDbClient(this.clientConfig);
         if (client == null) {

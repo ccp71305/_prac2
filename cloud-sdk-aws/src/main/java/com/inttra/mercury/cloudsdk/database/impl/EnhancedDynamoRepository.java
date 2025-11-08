@@ -211,8 +211,13 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
     /**
      * Saves the given item to the DynamoDB table.
      * <p>
-     * This method persists the provided item into the DynamoDB table. If the item already exists,
-     * it will be overwritten. The item must not be {@code null}.
+     * This method persists the provided item into the DynamoDB table using a put operation,
+     * which will overwrite the item if it already exists. The item must not be {@code null}.
+     * </p>
+     * <p>
+     * <b>Note:</b> This method does not check for existence before inserting. For conditional
+     * inserts, use {@link #saveIfNotExist(Object)}. For updating existing items with null-skipping
+     * semantics, use {@link #update(Object)}.
      * </p>
      *
      * @param item the item to save; must not be {@code null}
@@ -221,29 +226,57 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
      * @throws IllegalArgumentException if the {@code item} is {@code null}
      * @since 1.0
      * @see DynamoDbTable#putItem(Object)
+     * @see #saveIfNotExist(Object)
+     * @see #update(Object)
      */
     @Override
     public <S extends T> S save(final S item) {
         if (item == null) {
             throw new IllegalArgumentException("item cannot be null");
         }
-        
-        ID id = extractId(item);
-        if (exists(id)) {
-            log.info("Item already exists in the table. Overwriting the item with the same identifier, skipping null attributes");
-            // Update with skip-null semantics (align with 1.x SaveBehaviour.UPDATE_SKIP_NULL_ATTRIBUTES)
-            // Build an UpdateItemEnhancedRequest for the repository's itemClass
-            UpdateItemEnhancedRequest<T> request = UpdateItemEnhancedRequest.builder(itemClass)
-                // The enhanced client expects the builder to be parameterized with the concrete item type (T).
-                // Cast the runtime item to T since S extends T.
-                .item((T) item)
-                .ignoreNullsMode(IgnoreNullsMode.SCALAR_ONLY)
-                .build();
-            // DynamoDbTable<T>#updateItem expects UpdateItemEnhancedRequest<T>
-            table.updateItem(request);
-        } else {
-            table.putItem(item);
+        table.putItem(item);
+        return item;
+    }
+    
+    /**
+     * Updates the given item in the DynamoDB table, skipping null attributes.
+     * <p>
+     * This method updates an existing item in the table, preserving attributes that are null
+     * in the provided item when those fields are annotated with {@code @DynamoDbIgnoreNulls}.
+     * By default, {@code IgnoreNullsMode.SCALAR_ONLY} skips null scalar values.
+     * </p>
+     * <p>
+     * To preserve null Lists/Maps during updates, annotate those fields with {@code @DynamoDbIgnoreNulls}:
+     * <pre>
+     * &#64;DynamoDbIgnoreNulls
+     * &#64;DynamoDbAttribute("tags")
+     * public List&lt;String&gt; getTags() { return tags; }
+     * </pre>
+     * </p>
+     * <p>
+     * <b>Note:</b> This method does not verify that the item exists before updating.
+     * DynamoDB will create the item if it doesn't exist (upsert semantics with null-skipping).
+     * </p>
+     *
+     * @param item the item to update; must not be {@code null}
+     * @param <S>  the type of the item being updated, which extends the entity type {@code T}
+     * @return the updated item
+     * @throws IllegalArgumentException if the {@code item} is {@code null}
+     * @since 1.0
+     * @see UpdateItemEnhancedRequest
+     * @see software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbIgnoreNulls
+     */
+    public <S extends T> S update(final S item) {
+        if (item == null) {
+            throw new IllegalArgumentException("item cannot be null");
         }
+        
+        final UpdateItemEnhancedRequest<T> request = UpdateItemEnhancedRequest.builder(itemClass)
+            .item((T) item)
+            .ignoreNullsMode(IgnoreNullsMode.SCALAR_ONLY)
+            .build();
+        
+        table.updateItem(request);
         return item;
     }
     
