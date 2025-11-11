@@ -1,0 +1,14 @@
+# Compiled class files
+*.class
+
+# Maven build directories
+target/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# VS Code
+.vscode/

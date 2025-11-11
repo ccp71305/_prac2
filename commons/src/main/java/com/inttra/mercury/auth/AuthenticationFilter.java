@@ -186,7 +186,8 @@ public class AuthenticationFilter implements ContainerRequestFilter {
                 "/auth/validate-user",
                 "/auth/principal",
                 "/auth/sso/oauth2/oid",
-                "/network/ui-configuration/rum-config"
+                "/network/ui-configuration/rum-config",
+                "/network/monitoring/status/current"
                 );
     }
 

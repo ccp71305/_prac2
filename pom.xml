@@ -16,7 +16,7 @@
     <module>cloud-sdk-api</module>
   </modules>
   <properties>
-    <dependency.version>1.R.01.019</dependency.version>
+    <dependency.version>1.R.01.020</dependency.version>
     <utils.dependency.version>1.R.01.003</utils.dependency.version>
     <maven-surefire-plugin.version>3.1.2</maven-surefire-plugin.version>
     <maven-failsafe-plugin.version>3.1.2</maven-failsafe-plugin.version>
