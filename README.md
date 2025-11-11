@@ -8,6 +8,9 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
+#### Site247 Monitoring - ION-13833 (v1.R.01.020)
+1. Excluded external monitoring API from Authentication
+
 #### OWASP Issuess - ION-12343 (v1.R.01.017)
 1. ION-12343 Excluded HttpClient5 from Dropwizard (4.0.10) and added latest as an External Dependency. As the Owasp High Vulnerability issue with HttpClient5 as the lower version was used in Dropwizard 4.0.10.
 
