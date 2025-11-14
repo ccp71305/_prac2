@@ -234,6 +234,7 @@ public final class DynamoDbAdminUtil {
                 .anyMatch(gsi -> gsi.indexName().equals(gsiName));
         
         if (gsiExists) {
+            log.info("GSI {} already exists for table {}", gsiName, tableName);
             return;
         }
         
@@ -299,6 +300,7 @@ public final class DynamoDbAdminUtil {
         
         client.updateTable(updateRequest);
         waitForTableActive(client, tableName);
+        log.info("Created GSI {} for table {}", gsiName, tableName);
     }
     
     /**

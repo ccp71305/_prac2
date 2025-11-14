@@ -44,7 +44,7 @@ public class DynamoDbAdminCommand<T extends Configuration>
      * @since 1.0
      */
     public DynamoDbAdminCommand(final List<Class<?>> entityClasses) {
-        super("dynamodb-init", "Manage DynamoDB tables and indexes from entity/domain classes.");
+        super("dynamo-create", "Manage DynamoDB tables and indexes from entity/domain classes.");
         if (entityClasses == null) {
             throw new IllegalArgumentException("entityClasses must not be null");
         }
@@ -215,8 +215,8 @@ public class DynamoDbAdminCommand<T extends Configuration>
         }
 
         // If any of the required bits missing, return a default client
-        log.info("Region, Endpoint or credentialsProvider missing. Region == null ? {}, Endpoint == null ? {}, " +
-            "CredentialsProvider == null ? {}, Returning default client", hasRegion, hasEndpoint, hasCredentialsProvider);
+        log.info("Region, Endpoint or credentialsProvider missing. Region != null ? {}, Endpoint != null ? {}, " +
+            "CredentialsProvider != null ? {}, Returning default client", hasRegion, hasEndpoint, hasCredentialsProvider);
         return DynamoRepositoryFactory.createDefaultDynamoClient();
     }
 

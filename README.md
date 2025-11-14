@@ -221,14 +221,19 @@ easy use by client applications
 3. included test in the TABLE_PREFIX_PATTERN as many CVT tables have _test_ not _cvt_
 
 ### Commons v1.0.14-SNAPSHOT
+Changes in this version are:
+1. Updated DatabaseRepository to have update API with IgnoreNullsMode.SCALAR_ONLY. Handle Lists and Maps at the application level with @DynamoDbIgnoreNulls 
+2. Relaxed the validation for @TTL as application entity fields can temporal types with proper @DynamoDbConvertedBy converters
+3. Fixed the tablename logic in DynamoDbAdminCommand so that it considers the table name prefix correctly.
+
+### Commons v1.0.15-SNAPSHOT
 This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
 This branch is not yet merged to the main branch.
 This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
 Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
 
 Changes in this version are:
-1. Updated DatabaseRepository to have update API with IgnoreNullsMode.SCALAR_ONLY. Handle Lists and Maps at the application level with @DynamoDbIgnoreNulls 
-2. Relaxed the validation for @TTL as application entity fields can temporal types with proper @DynamoDbConvertedBy converters
-3. Fixed the tablename logic in DynamoDbAdminCommand so that it considers the table name prefix correctly.
+1. Updated the name of the registered command in DynamoDbAdminCommand.java (ConfiguredCommand subclass) to dynamo-create. 
+This now aligns with the command name being passed to a Docker script in Jenkins Build configuration.
 ---
 
