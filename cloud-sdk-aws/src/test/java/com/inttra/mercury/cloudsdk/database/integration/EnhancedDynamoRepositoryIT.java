@@ -29,6 +29,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -851,6 +852,53 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoDbIT {
                     assertThat(e.getTags()).isNull(); // Overwritten
                     assertThat(e.getAttributes()).isNull(); // Overwritten
                 });
+        }
+    }
+
+    @Nested
+    class PaginationIntegrationTests {
+
+        @Test
+        void shouldReturnNullLastEvaluatedKeyWhenNoMorePages() {
+            // Arrange - create a small number of items less than the limit
+            List<TestEntity> items = IntStream.range(0, 3)
+                .mapToObj(i -> new TestEntity("pg-pk-" + i, "pg-sk-" + i, "data" + i))
+                .collect(Collectors.toList());
+            items.forEach(repository::save);
+
+            // Act - request a page with limit larger than total items so there are no more pages
+            EnhancedDynamoRepository.ScanResult<TestEntity> result = repository.findAll(10, null, null);
+
+            // Assert
+            assertThat(result).isNotNull();
+            assertThat(result.getItems()).hasSize(items.size());
+            assertThat(result.getLastEvaluatedKey()).isNull();
+        }
+
+        @Test
+        void shouldReturnRemainingItemsWhenUsingExclusiveStartKeyAndThenNullLastEvaluatedKey() {
+            // Arrange - create 4 items
+            List<TestEntity> items = IntStream.range(0, 4)
+                .mapToObj(i -> new TestEntity("pg2-pk-" + i, "pg2-sk-" + i, "data" + i))
+                .collect(Collectors.toList());
+            items.forEach(repository::save);
+
+            // Act - first call with limit=3 should return 3 items and a non-null lastEvaluatedKey
+            EnhancedDynamoRepository.ScanResult<TestEntity> first = repository.findAll(3, null, null);
+
+            // Assert first page
+            assertThat(first).isNotNull();
+            assertThat(first.getItems()).hasSize(3);
+            assertThat(first.getLastEvaluatedKey()).isNotNull();
+
+            // Act - second call using exclusiveStartKey from first page and a larger limit
+            Map<String, AttributeValue> exclusiveStartKey = first.getLastEvaluatedKey();
+            EnhancedDynamoRepository.ScanResult<TestEntity> second = repository.findAll(10, exclusiveStartKey, null);
+
+            // Assert second page returns remaining items (< limit) and lastEvaluatedKey is null
+            assertThat(second).isNotNull();
+            assertThat(second.getItems()).hasSize(items.size() - 3);
+            assertThat(second.getLastEvaluatedKey()).isNull();
         }
     }
     

@@ -918,9 +918,11 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
         if (firstPage == null) {
             return new ScanResult<>(Collections.emptyList(), null);
         }
+
+        final Map<String, AttributeValue> lastEvaluatedKey = firstPage.lastEvaluatedKey();
         return new ScanResult<>(
             firstPage.items(),
-            firstPage.lastEvaluatedKey().isEmpty() ? null : firstPage.lastEvaluatedKey()
+            lastEvaluatedKey == null || lastEvaluatedKey.isEmpty() ? null : lastEvaluatedKey
         );
     }
     
