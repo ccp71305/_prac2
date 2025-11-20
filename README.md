@@ -244,11 +244,16 @@ Changes in this version are:
 This now aligns with the command name being passed to a Docker script in Jenkins Build configuration.
 
 ### Commons v1.0.16-SNAPSHOT
+1. fixed bug in EnhancdedDynamoRepository:findAll, added null check for lastEvaluatedKey in ScanResult
+
+### Commons v1.0.17-SNAPSHOT
 This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
 This branch is not yet merged to the main branch.
 This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
 Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
 
-1. fixed bug in EnhancdedDynamoRepository:findAll, added null check for lastEvaluatedKey in ScanResult
+1. The fix it to handle critical Vunerability in Jersey client v3.0.16 
+  - Update the DW dependency from 4.0.10 to 4.0.16
+  - Updated all the jackson dependencies to 2.17.2 to 2.19.2 this is required because all the jackson dependencies should match the version from DW (transitively)
 ---
 
