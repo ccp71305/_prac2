@@ -8,6 +8,12 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
+#### Dropwizard minor version upgrade  (v1.R.01.021)
+1. Dropwizard version Upgraded to 4.0.16
+2. dropwizard-metrics-datadog version 4.0.16
+3. local-dynamodb version 1.R.01.004
+4. local-elasticsearch version 1.R.01.004
+
 #### Site247 Monitoring - ION-13833 (v1.R.01.020)
 1. Excluded external monitoring API from Authentication
 
