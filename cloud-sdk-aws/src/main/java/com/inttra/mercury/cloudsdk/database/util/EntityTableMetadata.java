@@ -309,6 +309,9 @@ public final class EntityTableMetadata {
         }
         if (type == String.class) {
             return ScalarAttributeType.S;
+        } else if (type.isEnum()) {
+            // Enums are stored as their String representation by default
+            return ScalarAttributeType.S;
         } else if (Number.class.isAssignableFrom(type) 
             || type == int.class || type == long.class 
             || type == short.class || type == byte.class 

@@ -715,24 +715,19 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
         if (ids.isEmpty()) {
             return List.of();
         }
-        
-        final ReadBatch.Builder<T> readBatchBuilder = ReadBatch.builder(itemClass)
-            .mappedTableResource(table);
-        
-        for (final ID id : ids) {
-            final Map<String, AttributeValue> keyMap = buildKeyMap(id);
-            final Key key = convertToEnhancedKey(keyMap);
-            readBatchBuilder.addGetItem(key);
-        }
-        
-        final BatchGetItemEnhancedRequest batchRequest = BatchGetItemEnhancedRequest.builder()
-            .readBatches(readBatchBuilder.build())
-            .build();
-        
-        return enhancedClient.batchGetItem(batchRequest)
-            .resultsForTable(table)
-            .stream()
+        // Convert ids to enhanced Keys and process in chunks of 100 (DynamoDB BatchGetItem limit)
+        final List<Key> keys = ids.stream()
+            .map(id -> convertToEnhancedKey(buildKeyMap(id)))
             .collect(Collectors.toList());
+
+        final List<T> results = new ArrayList<>();
+        final int MAX_BATCH_SIZE = 100;
+        for (int i = 0; i < keys.size(); i += MAX_BATCH_SIZE) {
+            final List<Key> chunk = keys.subList(i, Math.min(i + MAX_BATCH_SIZE, keys.size()));
+            results.addAll(batchGetByKeys(chunk));
+        }
+
+        return results;
     }
     
     /**
