@@ -26,6 +26,7 @@ import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Base class for DynamoDB integration tests using AWS SDK 2.x.
@@ -122,86 +123,116 @@ public abstract class BaseDynamoDbIT {
      * @param globalSecondaryIndexes list of GSI configurations (can be null)
      * @return the table name
      */
-    protected String createTableWithGsi(
+        protected String createTableWithGsi(
             final String tableName,
             final String partitionKey,
             final ScalarAttributeType partitionKeyType,
             final String sortKey,
             final ScalarAttributeType sortKeyType,
             final List<GlobalSecondaryIndex> globalSecondaryIndexes) {
-        
+
+        return createTableWithGsi(tableName, partitionKey, partitionKeyType, sortKey, sortKeyType, globalSecondaryIndexes, null);
+        }
+
+        /**
+         * Extended variant of {@link #createTableWithGsi(String, String, ScalarAttributeType, String, ScalarAttributeType, List)}
+         * that allows callers to specify attribute types for GSI key attributes. If a GSI attribute type is not provided
+         * the method defaults to {@link ScalarAttributeType#S} to preserve backward compatibility.
+         *
+         * @param tableName the name of the table to create
+         * @param partitionKey the partition key attribute name
+         * @param partitionKeyType the partition key data type
+         * @param sortKey the sort key attribute name (can be null)
+         * @param sortKeyType the sort key data type (can be null)
+         * @param globalSecondaryIndexes list of GSI configurations (can be null)
+         * @param gsiAttributeTypes optional map of attribute name -> ScalarAttributeType for GSI key attributes
+         * @return the table name
+         */
+        protected String createTableWithGsi(
+            final String tableName,
+            final String partitionKey,
+            final ScalarAttributeType partitionKeyType,
+            final String sortKey,
+            final ScalarAttributeType sortKeyType,
+            final List<GlobalSecondaryIndex> globalSecondaryIndexes,
+            final Map<String, ScalarAttributeType> gsiAttributeTypes) {
+
         final List<KeySchemaElement> keySchema = new ArrayList<>();
         keySchema.add(KeySchemaElement.builder()
-                .attributeName(partitionKey)
-                .keyType(KeyType.HASH)
-                .build());
+            .attributeName(partitionKey)
+            .keyType(KeyType.HASH)
+            .build());
 
         final List<AttributeDefinition> attributeDefinitions = new ArrayList<>();
         attributeDefinitions.add(AttributeDefinition.builder()
-                .attributeName(partitionKey)
-                .attributeType(partitionKeyType)
-                .build());
+            .attributeName(partitionKey)
+            .attributeType(partitionKeyType)
+            .build());
 
         if (sortKey != null && sortKeyType != null) {
             keySchema.add(KeySchemaElement.builder()
-                    .attributeName(sortKey)
-                    .keyType(KeyType.RANGE)
-                    .build());
+                .attributeName(sortKey)
+                .keyType(KeyType.RANGE)
+                .build());
             attributeDefinitions.add(AttributeDefinition.builder()
-                    .attributeName(sortKey)
-                    .attributeType(sortKeyType)
-                    .build());
+                .attributeName(sortKey)
+                .attributeType(sortKeyType)
+                .build());
         }
 
         // Add attribute definitions for GSI keys
         if (globalSecondaryIndexes != null) {
             for (final GlobalSecondaryIndex gsi : globalSecondaryIndexes) {
-                for (final KeySchemaElement keyElement : gsi.keySchema()) {
-                    final boolean alreadyDefined = attributeDefinitions.stream()
-                            .anyMatch(attr -> attr.attributeName().equals(keyElement.attributeName()));
-                    
-                    if (!alreadyDefined) {
-                        attributeDefinitions.add(AttributeDefinition.builder()
-                                .attributeName(keyElement.attributeName())
-                                .attributeType(ScalarAttributeType.S)
-                                .build());
-                    }
+            for (final KeySchemaElement keyElement : gsi.keySchema()) {
+                final boolean alreadyDefined = attributeDefinitions.stream()
+                    .anyMatch(attr -> attr.attributeName().equals(keyElement.attributeName()));
+
+                if (!alreadyDefined) {
+                final ScalarAttributeType attrType = (gsiAttributeTypes != null && gsiAttributeTypes.containsKey(keyElement.attributeName()))
+                    ? gsiAttributeTypes.get(keyElement.attributeName())
+                    : ScalarAttributeType.S;
+
+                attributeDefinitions.add(AttributeDefinition.builder()
+                    .attributeName(keyElement.attributeName())
+                    .attributeType(attrType)
+                    .build());
                 }
+            }
             }
         }
 
         final CreateTableRequest.Builder requestBuilder = CreateTableRequest.builder()
-                .tableName(tableName)
-                .keySchema(keySchema)
-                .attributeDefinitions(attributeDefinitions)
-                .provisionedThroughput(ProvisionedThroughput.builder()
-                        .readCapacityUnits(5L)
-                        .writeCapacityUnits(5L)
-                        .build());
+            .tableName(tableName)
+            .keySchema(keySchema)
+            .attributeDefinitions(attributeDefinitions)
+            .provisionedThroughput(ProvisionedThroughput.builder()
+                .readCapacityUnits(5L)
+                .writeCapacityUnits(5L)
+                .build());
 
         if (globalSecondaryIndexes != null && !globalSecondaryIndexes.isEmpty()) {
             // Add provisioned throughput to GSIs for DynamoDB Local
             final List<GlobalSecondaryIndex> gsiWithThroughput = globalSecondaryIndexes.stream()
-                    .map(gsi -> GlobalSecondaryIndex.builder()
-                            .indexName(gsi.indexName())
-                            .keySchema(gsi.keySchema())
-                            .projection(gsi.projection())
-                            .provisionedThroughput(ProvisionedThroughput.builder()
-                                    .readCapacityUnits(5L)
-                                    .writeCapacityUnits(5L)
-                                    .build())
-                            .build())
-                    .toList();
+                .map(gsi -> GlobalSecondaryIndex.builder()
+                    .indexName(gsi.indexName())
+                    .keySchema(gsi.keySchema())
+                    .projection(gsi.projection())
+                    .provisionedThroughput(ProvisionedThroughput.builder()
+                        .readCapacityUnits(5L)
+                        .writeCapacityUnits(5L)
+                        .build())
+                    .build())
+                .toList();
             requestBuilder.globalSecondaryIndexes(gsiWithThroughput);
         }
 
         dynamoDbClient.createTable(requestBuilder.build());
         createdTables.add(tableName);
-        
+
         log.info("Created DynamoDB table with GSI: {}", tableName);
-        
+
         return tableName;
-    }
+        }
 
     /**
      * Builds a composite key for DynamoDB queries.

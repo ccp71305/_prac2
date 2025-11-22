@@ -16,6 +16,7 @@ import software.amazon.awssdk.services.dynamodb.model.GlobalSecondaryIndex;
 import software.amazon.awssdk.services.dynamodb.model.KeySchemaElement;
 import software.amazon.awssdk.services.dynamodb.model.KeyType;
 import software.amazon.awssdk.services.dynamodb.model.Projection;
+import software.amazon.awssdk.services.dynamodb.model.ProjectionType;
 import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
 import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException;
 
@@ -78,6 +79,13 @@ public class DynamoDbAdminCommand<T extends Configuration>
     protected void run(final Bootstrap<T> bootstrap, final Namespace namespace, final T configuration) {
         // Allow subclasses to resolve a DynamoDbClientConfig from the application configuration
         this.clientConfig = resolveClientConfig(configuration);
+        // Log resolved client configuration (sanitize credentials)
+        if (this.clientConfig != null) {
+            log.info("Resolved DynamoDbClientConfig: tablePrefix='{}', endpointOverride='{}', region='{}'",
+                this.clientConfig.getTablePrefix(), this.clientConfig.getEndpointOverride(), this.clientConfig.getRegion());
+        } else {
+            log.info("No DynamoDbClientConfig resolved; using default client configuration");
+        }
         
         for (final Class<?> entityClass : entityClasses) {
             final EntityTableMetadata metadata = EntityTableMetadata.fromEntityClass(entityClass);
@@ -118,7 +126,8 @@ public class DynamoDbAdminCommand<T extends Configuration>
                 
                 // Check if GSIs exist and add them if needed
                 metadata.getGlobalSecondaryIndexes().forEach(gsi -> {
-                    log.info("Ensuring GSI exists: {}", gsi.getIndexName());
+                    log.info("Ensuring GSI exists: {} (partition={}, sort={}, projection={})",
+                        gsi.getIndexName(), gsi.getPartitionKey(), gsi.getSortKey(), gsi.getProjectionType());
                     DynamoDbAdminUtil.addGlobalSecondaryIndexIfNotExists(
                         client,
                         tableName,
@@ -143,6 +152,10 @@ public class DynamoDbAdminCommand<T extends Configuration>
                     .tableName(tableName)
                     .keySchema(metadata.getKeySchema())
                     .attributeDefinitions(metadata.getAttributeDefinitions());
+
+                // Log table key schema and attribute summary
+                log.info("Creating table '{}' with keySchema={} and {} attributeDefinitions",
+                    tableName, metadata.getKeySchema(), metadata.getAttributeDefinitions().size());
                 
                 // Set billing mode
                 if (metadata.isOnDemandMode()) {
@@ -159,7 +172,9 @@ public class DynamoDbAdminCommand<T extends Configuration>
                         .map(gsi -> buildGlobalSecondaryIndex(gsi, metadata.isOnDemandMode()))
                         .collect(Collectors.toList());
                     createTableBuilder.globalSecondaryIndexes(gsiList);
-                    log.info("Including {} GSI(s) in CreateTable request", gsiList.size());
+                    log.info("Including {} GSI(s) in CreateTable request: {}",
+                        gsiList.size(), metadata.getGlobalSecondaryIndexes().stream()
+                            .map(EntityTableMetadata.GsiMetadata::getIndexName).collect(Collectors.toList()));
                 }
                 
                 // Create table
@@ -252,11 +267,31 @@ public class DynamoDbAdminCommand<T extends Configuration>
             );
         }
         
-        // Build projection
+        // Build projection: map string projection types to SDK ProjectionType enum
+        final String proj = gsi.getProjectionType();
+        final ProjectionType projectionType;
+        if (proj == null) {
+            projectionType = ProjectionType.KEYS_ONLY;
+        } else {
+            switch (proj.toUpperCase()) {
+                case "INCLUDE":
+                    projectionType = ProjectionType.INCLUDE;
+                    break;
+                case "ALL":
+                    projectionType = ProjectionType.ALL;
+                    break;
+                case "KEYS":
+                case "KEYS_ONLY":
+                default:
+                    projectionType = ProjectionType.KEYS_ONLY;
+                    break;
+            }
+        }
+
         final var projectionBuilder = Projection.builder()
-            .projectionType(gsi.getProjectionType());
-        
-        if ("INCLUDE".equals(gsi.getProjectionType()) && !gsi.getNonKeyAttributes().isEmpty()) {
+            .projectionType(projectionType);
+
+        if (projectionType == ProjectionType.INCLUDE && !gsi.getNonKeyAttributes().isEmpty()) {
             projectionBuilder.nonKeyAttributes(gsi.getNonKeyAttributes());
         }
         
@@ -266,12 +301,15 @@ public class DynamoDbAdminCommand<T extends Configuration>
             .keySchema(keySchemaBuilder)
             .projection(projectionBuilder.build());
         
-        // Add provisioned throughput only if NOT on-demand mode
-        if (!onDemandMode && (gsi.getReadCapacity() > 0 || gsi.getWriteCapacity() > 0)) {
+        // Add provisioned throughput for GSIs when the table uses provisioned capacity.
+        // If the GSI does not specify read/write capacity, fall back to sensible defaults.
+        if (!onDemandMode) {
+            final long readCapacity = gsi.getReadCapacity() > 0 ? gsi.getReadCapacity() : EntityTableMetadata.READ_CAPACITY_UNITS;
+            final long writeCapacity = gsi.getWriteCapacity() > 0 ? gsi.getWriteCapacity() : EntityTableMetadata.WRITE_CAPACITY_UNITS;
             gsiBuilder.provisionedThroughput(
                 ProvisionedThroughput.builder()
-                    .readCapacityUnits(gsi.getReadCapacity())
-                    .writeCapacityUnits(gsi.getWriteCapacity())
+                    .readCapacityUnits(readCapacity)
+                    .writeCapacityUnits(writeCapacity)
                     .build()
             );
         }

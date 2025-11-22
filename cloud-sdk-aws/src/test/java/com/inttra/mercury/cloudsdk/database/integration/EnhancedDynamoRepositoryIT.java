@@ -421,6 +421,78 @@ class EnhancedDynamoRepositoryIT extends BaseDynamoDbIT {
             // Assert
             assertThat(result).isEmpty();
         }
+
+        @Test
+        void shouldHandleBatchGetByIdsWithMoreThanOneHundredItems() {
+            // Arrange
+            final int total = 230; // > 100 to force chunking
+            List<TestEntity> items = IntStream.range(0, total)
+                .mapToObj(i -> new TestEntity("big-pk-" + i, "big-sk-" + i, "data" + i))
+                .collect(Collectors.toList());
+
+            // Save all items (use batchSave to handle large save)
+            List<TestEntity> unprocessed = repository.batchSave(items, false, true);
+            assertThat(unprocessed).isEmpty();
+
+            // Build keys to request
+            List<CompositeKey<String, String>> keys = items.stream()
+                .map(e -> buildKey(e.getPartitionKey(), e.getSortKey()))
+                .collect(Collectors.toList());
+
+            // Act
+            List<TestEntity> result = repository.batchGetByIds(keys);
+
+            // Assert
+            assertThat(result).hasSize(total);
+
+            final var expectedSet = items.stream()
+                .map(e -> e.getPartitionKey() + "|" + e.getSortKey())
+                .collect(Collectors.toSet());
+
+            final var actualSet = result.stream()
+                .map(e -> e.getPartitionKey() + "|" + e.getSortKey())
+                .collect(Collectors.toSet());
+
+            assertThat(actualSet).isEqualTo(expectedSet);
+        }
+    }
+
+    @Nested
+    class FindAllIterableLargeBatchTests {
+
+        @Test
+        void shouldHandleFindAllIterableWithMoreThanOneHundredItems() {
+            // Arrange
+            final int total = 150; // > 100 to force chunking
+            List<TestEntity> items = IntStream.range(0, total)
+                .mapToObj(i -> new TestEntity("fa-pk-" + i, "fa-sk-" + i, "data" + i))
+                .collect(Collectors.toList());
+
+            // Save items
+            List<TestEntity> unprocessed = repository.batchSave(items, false, true);
+            assertThat(unprocessed).isEmpty();
+
+            // Prepare iterable of keys
+            List<CompositeKey<String, String>> keys = items.stream()
+                .map(e -> buildKey(e.getPartitionKey(), e.getSortKey()))
+                .collect(Collectors.toList());
+
+            // Act
+            List<TestEntity> result = repository.findAll(keys);
+
+            // Assert
+            assertThat(result).hasSize(total);
+
+            final var expectedSet = items.stream()
+                .map(e -> e.getPartitionKey() + "|" + e.getSortKey())
+                .collect(Collectors.toSet());
+
+            final var actualSet = result.stream()
+                .map(e -> e.getPartitionKey() + "|" + e.getSortKey())
+                .collect(Collectors.toSet());
+
+            assertThat(actualSet).isEqualTo(expectedSet);
+        }
     }
     
     @Nested
