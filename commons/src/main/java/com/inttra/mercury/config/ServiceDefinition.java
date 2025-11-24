@@ -25,6 +25,8 @@ public class ServiceDefinition {
 
     private Integer retryCount;
 
+    private String preppedUri;
+    
     public ServiceDefinition(String name, String uri) {
     	this.name = name;
     	this.uri = uri;
