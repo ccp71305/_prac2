@@ -541,4 +541,45 @@ class SesEmailServiceImplTest {
             .hasMessageContaining("Failed to send template email")
             .hasCauseInstanceOf(IllegalArgumentException.class);
     }
+    static Stream<Arguments> bodyScenarios() {
+        return Stream.of(
+            Arguments.of(null, null, false, false),
+            Arguments.of("<p>HTML</p>", null, true, false),
+            Arguments.of(null, "Text", false, true),
+            Arguments.of("<p>HTML</p>", "Text", true, true)
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("bodyScenarios")
+    void shouldBuildEmailContentCorrectly(String htmlBody, String textBody, boolean expectHtml, boolean expectText) throws Exception {
+        // Arrange
+        MailContent content = MailContentImpl.builder()
+            .subject("Test Subject")
+            .htmlBody(htmlBody)
+            .textBody(textBody)
+            .build();
+        SesEmailServiceImpl service = new SesEmailServiceImpl(sesClient, templateService, emailTemplatesLoader);
+
+        // Act
+        var method = service.getClass().getDeclaredMethod("buildEmailContent", MailContent.class);
+        method.setAccessible(true);
+        var emailContent = method.invoke(service, content);
+
+        // Assert
+        var simple = (software.amazon.awssdk.services.sesv2.model.Message) ((software.amazon.awssdk.services.sesv2.model.EmailContent) emailContent).simple();
+        var body = simple.body();
+        if (expectHtml) {
+            assertThat(body.html()).isNotNull();
+            assertThat(body.html().data()).isEqualTo(htmlBody);
+        } else {
+            assertThat(body.html()).isNull();
+        }
+        if (expectText) {
+            assertThat(body.text()).isNotNull();
+            assertThat(body.text().data()).isEqualTo(textBody);
+        } else {
+            assertThat(body.text()).isNull();
+        }
+    }
 }
