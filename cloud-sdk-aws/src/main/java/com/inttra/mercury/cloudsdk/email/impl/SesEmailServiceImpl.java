@@ -22,6 +22,7 @@ import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.exception.SdkServiceException;
 import software.amazon.awssdk.services.sesv2.SesV2Client;
+import software.amazon.awssdk.services.sesv2.model.Body;
 import software.amazon.awssdk.services.sesv2.model.Destination;
 import software.amazon.awssdk.services.sesv2.model.EmailContent;
 import software.amazon.awssdk.services.sesv2.model.Message;
@@ -442,11 +443,20 @@ public class SesEmailServiceImpl implements EmailService {
      *         and other configuration based on the provided {@link MailContent}.
      */
     private EmailContent buildEmailContent(MailContent content) {
+        final String htmlBody = content.getHtmlBody();
+        final String textBody = content.getTextBody();
+        
+        Body.Builder bodyBuilder = Body.builder();
+        if (!Strings.isNullOrEmpty(htmlBody)) {
+            bodyBuilder.html(h -> h.data(htmlBody));
+        }
+        if (!Strings.isNullOrEmpty(textBody)) {
+            bodyBuilder.text(t -> t.data(textBody));
+        }
+        
         Message message = Message.builder()
-            .subject(b -> b.data(content.getSubject()))
-            .body(b -> b
-                .html(h -> h.data(content.getHtmlBody()))
-                .text(t -> t.data(content.getTextBody())))
+            .subject(s -> s.data(content.getSubject()))
+            .body(bodyBuilder.build())
             .build();
         
         return EmailContent.builder()

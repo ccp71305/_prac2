@@ -240,15 +240,19 @@ This now aligns with the command name being passed to a Docker script in Jenkins
   - Updated all the jackson dependencies to 2.17.2 to 2.19.2 this is required because all the jackson dependencies should match the version from DW (transitively)
 
 ### Commons v1.0.18-SNAPSHOT
+1. Updated EntityTableMetaData to handle Enum types (bug fix)
+2. Updated EnhancedDynamoRepository::batchGetByIds() to process batch in chunks of 100 (DynamoDb batch item limit)
+3. Updated BaseDynamoDbIT to accept GSI Attribute types during table creation
+4. Updated DynamoDbAdminCommand and DynamoDbAdminUtil to handle for correct ProjectionTypes and ProvisionedThroughPut for GSI's
+5. Added logging in DynamoDbAdminCommand and DynamoDbAdminUtil
+
+### Commons v1.0.19-SNAPSHOT
 This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
 This branch is not yet merged to the main branch.
 This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
 Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
 
-1. Updated EntityTableMetaData to hanlde Enum types (bug fix)
-2. Updated EnhancedDynamoRepository::batchGetByIds() to process batch in chunks of 100 (DynamoDb batch item limit)
-3. Updated BaseDynamoDbIT to accept GSI Attribute types during table creation
-4. Updated DynamoDbAdminCommand and DynamoDbAdminUtil to handle for correct ProjectionTypes and ProvisionedThroughPut for GSI's
-5. Added logging in DynamoDbAdminCommand and DynamoDbAdminUtil
+1. Added LongEpochSecondAttributeConverter to handle long fields with TTL's 
+2. Fixed SESEmailServiceImpl::buildEmailContent() to handle for non-null htmlBody and textBody as SES V2 Client expects.
 ---
 

@@ -12,6 +12,7 @@ import software.amazon.awssdk.services.dynamodb.model.GlobalSecondaryIndexUpdate
 import software.amazon.awssdk.services.dynamodb.model.KeySchemaElement;
 import software.amazon.awssdk.services.dynamodb.model.KeyType;
 import software.amazon.awssdk.services.dynamodb.model.Projection;
+import software.amazon.awssdk.services.dynamodb.model.ProjectionType;
 import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
 import software.amazon.awssdk.services.dynamodb.model.ResourceInUseException;
 import software.amazon.awssdk.services.dynamodb.model.ResourceNotFoundException;
@@ -109,6 +110,7 @@ public final class DynamoDbAdminUtil {
         }
         try {
             client.describeTable(DescribeTableRequest.builder().tableName(tableName).build());
+            log.info("Table '{}' already exists", tableName);
             return false;
         } catch (ResourceNotFoundException e) {
             CreateTableRequest.Builder builder = CreateTableRequest.builder()
@@ -130,9 +132,13 @@ public final class DynamoDbAdminUtil {
                     .enabled(true) // default is KMS
                     .build());
             }
-            
+
+            // Diagnostic log: billing mode and number of attribute definitions
+            log.info("Creating table '{}' (onDemand={}, attributeDefinitions={})", tableName, onDemand, attributeDefinitions.size());
+
             client.createTable(builder.build());
             waitForTableActive(client, tableName);
+            log.info("Table '{}' created", tableName);
             return true;
         }
     }
@@ -268,13 +274,32 @@ public final class DynamoDbAdminUtil {
                 .build());
         }
         
-        // Build projection 
+        // Build projection: map string projection types to SDK ProjectionType enum
+        final ProjectionType mappedProjectionType;
+        switch (projectionType.toUpperCase()) {
+            case "INCLUDE":
+                mappedProjectionType = ProjectionType.INCLUDE;
+                break;
+            case "ALL":
+                mappedProjectionType = ProjectionType.ALL;
+                break;
+            case "KEYS":
+            case "KEYS_ONLY":
+            default:
+                mappedProjectionType = ProjectionType.KEYS_ONLY;
+                break;
+        }
+
         final var projectionBuilder = Projection.builder()
-            .projectionType(projectionType);
-        
-        if ("INCLUDE".equals(projectionType) && nonKeyAttributes != null && !nonKeyAttributes.isEmpty()) {
+            .projectionType(mappedProjectionType);
+
+        if (mappedProjectionType == ProjectionType.INCLUDE && nonKeyAttributes != null && !nonKeyAttributes.isEmpty()) {
             projectionBuilder.nonKeyAttributes(nonKeyAttributes);
         }
+
+        // Log what projection and attributes will be used for diagnostic purposes
+        log.info("Preparing to create GSI '{}' on table '{}' with projection={}, nonKeyAttributes={}, readCapacity={}, writeCapacity={}",
+            gsiName, tableName, mappedProjectionType, nonKeyAttributes, readCapacity, writeCapacity);
         
         // Build CreateGlobalSecondaryIndexAction 
         final var createGsiAction = CreateGlobalSecondaryIndexAction.builder()
@@ -286,6 +311,9 @@ public final class DynamoDbAdminUtil {
                 .writeCapacityUnits(writeCapacity)
                 .build())
             .build();
+
+        // Log attribute definitions that will be added to the table update request
+        log.info("Attribute definitions for GSI {}: {}", gsiName, attributeDefinitionsBuilder);
         
         // Build UpdateTableRequest 
         final var updateRequest = UpdateTableRequest.builder()
@@ -330,11 +358,13 @@ public final class DynamoDbAdminUtil {
         final var describeTtl = client.describeTimeToLive(
             DescribeTimeToLiveRequest.builder().tableName(tableName).build());
         final var status = describeTtl.timeToLiveDescription().timeToLiveStatus();
-        
+
         if (TimeToLiveStatus.ENABLED.equals(status)) {
+            log.info("TTL already enabled on table '{}' (attribute={})", tableName, ttlAttributeName);
             return;
         }
-        
+
+        log.info("Enabling TTL on table '{}' for attribute '{}'", tableName, ttlAttributeName);
         client.updateTimeToLive(UpdateTimeToLiveRequest.builder()
             .tableName(tableName)
             .timeToLiveSpecification(TimeToLiveSpecification.builder()
@@ -342,6 +372,7 @@ public final class DynamoDbAdminUtil {
                 .enabled(true)
                 .build())
             .build());
+        log.info("TTL enabled on table '{}' for attribute '{}'", tableName, ttlAttributeName);
     }
     
     /**
@@ -370,13 +401,15 @@ public final class DynamoDbAdminUtil {
         
         final var describe = client.describeTable(DescribeTableRequest.builder().tableName(tableName).build());
         final var currentSpec = describe.table().streamSpecification();
-        
+
         if (currentSpec != null && Boolean.TRUE.equals(currentSpec.streamEnabled())
             && streamViewType.equals(currentSpec.streamViewType())) {
             // Already enabled with the desired view type
+            log.info("Streams already enabled on table '{}' with view type {}", tableName, streamViewType);
             return;
         }
-        
+
+        log.info("Enabling streams on table '{}' with view type {}", tableName, streamViewType);
         client.updateTable(UpdateTableRequest.builder()
             .tableName(tableName)
             .streamSpecification(StreamSpecification.builder()
@@ -384,7 +417,8 @@ public final class DynamoDbAdminUtil {
                 .streamViewType(streamViewType)
                 .build())
             .build());
-        
+
         waitForTableActive(client, tableName);
+        log.info("Streams enabled on table '{}' with view type {}", tableName, streamViewType);
     }
 }
