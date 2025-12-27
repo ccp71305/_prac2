@@ -4,6 +4,7 @@ import com.amazon.sqs.javamessaging.AmazonSQSExtendedClient;
 import com.amazon.sqs.javamessaging.ExtendedClientConfiguration;
 import com.inttra.mercury.cloudsdk.messaging.api.MessagingClient;
 import com.inttra.mercury.cloudsdk.messaging.aws.impl.SqsMessagingClient;
+import com.inttra.mercury.cloudsdk.messaging.aws.impl.SqsMessagingClient.MessageConverter;
 import com.inttra.mercury.cloudsdk.messaging.config.AwsMessagingClientConfig;
 import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
@@ -50,7 +51,6 @@ import java.util.Optional;
  */
 @Slf4j
 public final class MessagingClientFactory {
-    
     public static final Region DEFAULT_REGION = Region.US_EAST_1;
     public static final int DEFAULT_MAX_CONNECTIONS = 50;
     public static final int DEFAULT_CONNECTION_TIMEOUT_MILLIS = 5000;
@@ -288,4 +288,32 @@ public final class MessagingClientFactory {
         return new SqsMessagingClient<>(extendedSqsClient, messageConverter);
     }
     
+    /**
+     * Creates a default MessagingClient for String messages with a default MessageConverter.
+     * The client is configured with default AWS region, credentials provider, retry configuration,
+     * and HTTP client settings.
+     *
+     * @return a MessagingClient<String> configured with default settings and a String MessageConverter
+     */
+    public static MessagingClient<String> createDefaultStringClient() {
+        return new SqsMessagingClient<>(
+            SqsClient.builder()
+                .region(DEFAULT_REGION)
+                .credentialsProvider(DefaultCredentialsProvider.create())
+                .overrideConfiguration(createDefaultRetryConfig())
+                .httpClient(createHttpClient())
+                .build(),
+            new MessageConverter<String>() {
+                @Override
+                public String fromString(String value) {
+                    return value;
+                }
+                @Override
+                public String toString(String value) {
+                    return value;
+                }
+            }
+        );
+    }
+
 }

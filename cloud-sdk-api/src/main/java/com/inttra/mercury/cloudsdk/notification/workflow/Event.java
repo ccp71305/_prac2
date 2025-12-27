@@ -47,7 +47,7 @@ public final class Event implements WorkflowAware {
     private final String runTag;
     private final String category;
     private final String component;
-    @JsonFormat(pattern = com.inttra.mercury.cloudsdk.notification.util.DateConstants.DEFAULT_DATE_TIME_PATTERN)
+    @JsonFormat(pattern = DateConstants.DEFAULT_DATE_TIME_PATTERN)
     private final LocalDateTime timestamp;
     private final String workflowId;
     private final String parentWorkflowId;
