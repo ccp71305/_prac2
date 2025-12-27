@@ -137,6 +137,10 @@ public final class MetaData implements WorkflowAware {
         private LocalDateTime timestamp;
         private String exitStatus;
         private Map<String, String> projections = new HashMap<>();
+
+        protected Builder() {
+
+        }
         
         public Builder(String workflowId, String parentWorkflowId,
                        String rootWorkflowId, String bucket,

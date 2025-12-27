@@ -259,12 +259,16 @@ This now aligns with the command name being passed to a Docker script in Jenkins
 5. Added logging in DynamoDbAdminCommand and DynamoDbAdminUtil
 
 ### Commons v1.0.19-SNAPSHOT
+1. Added LongEpochSecondAttributeConverter to handle long fields with TTL's 
+2. Fixed SESEmailServiceImpl::buildEmailContent() to handle for non-null htmlBody and textBody as SES V2 Client expects.
+
+### Commons v1.0.20-SNAPSHOT
 This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
 This branch is not yet merged to the main branch.
 This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
 Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
 
-1. Added LongEpochSecondAttributeConverter to handle long fields with TTL's 
-2. Fixed SESEmailServiceImpl::buildEmailContent() to handle for non-null htmlBody and textBody as SES V2 Client expects.
+1. Added protected Builder() in MetaData class for proper deserialization by Jackson
+2. Added factory method for creating default MessagingClient<String> in MessagingClientFactory
 ---
 
