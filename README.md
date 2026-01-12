@@ -251,12 +251,16 @@ This now aligns with the command name being passed to a Docker script in Jenkins
 2. Fixed SESEmailServiceImpl::buildEmailContent() to handle for non-null htmlBody and textBody as SES V2 Client expects.
 
 ### Commons v1.0.20-SNAPSHOT
+1. Added protected Builder() in MetaData class for proper deserialization by Jackson
+2. Added factory method for creating default MessagingClient<String> in MessagingClientFactory
+
+### Commons v1.0.21-SNAPSHOT
 This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
 This branch is not yet merged to the main branch.
 This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
 Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
 
-1. Added protected Builder() in MetaData class for proper deserialization by Jackson
-2. Added factory method for creating default MessagingClient<String> in MessagingClientFactory
+1. Network dynamo tables have table prefix like inttra2_pr_network_services_
+So allowed pr in the TABLE_PREFIX_PATTERN which now is "^(inttra2?|inttra)_(prod|pr|qa|int|test|cvt)_.*"
 ---
 
