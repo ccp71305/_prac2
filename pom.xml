@@ -16,7 +16,7 @@
     <module>cloud-sdk-api</module>
   </modules>
   <properties>
-    <dependency.version>1.R.01.021</dependency.version>
+    <dependency.version>1.R.01.022</dependency.version>
     <utils.dependency.version>1.R.01.004</utils.dependency.version>
     <maven-surefire-plugin.version>3.1.2</maven-surefire-plugin.version>
     <maven-failsafe-plugin.version>3.1.2</maven-failsafe-plugin.version>
@@ -167,7 +167,7 @@
       <dependency>
         <groupId>org.apache.commons</groupId>
         <artifactId>commons-text</artifactId>
-        <version>1.10.0</version>
+        <version>1.15.0</version>
       </dependency>
       <dependency>
         <groupId>org.assertj</groupId>
