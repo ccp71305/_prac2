@@ -8,6 +8,9 @@ Currently includes:
 2. Dynamodb Client.
 3. Email Sender.
 
+#### Dropwizard minor version upgrade  (v1.R.01.022)
+1. Apache commons-text version upgrade to 1.15.0
+
 #### Dropwizard minor version upgrade  (v1.R.01.021)
 1. Dropwizard version Upgraded to 4.0.16
 2. dropwizard-metrics-datadog version 4.0.16
