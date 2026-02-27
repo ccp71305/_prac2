@@ -943,13 +943,13 @@ public class EnhancedDynamoRepository<T, ID extends EntityId>
         String partitionKeyName = schema.tableMetadata().primaryPartitionKey();
         AttributeValue partitionKeyValue = keyMap.get(partitionKeyName);
         if (partitionKeyValue != null) {
-            keyBuilder.partitionValue(extractKeyValue(partitionKeyValue));
+            keyBuilder.partitionValue(partitionKeyValue);
         }
         
         schema.tableMetadata().primarySortKey().ifPresent(sortKeyName -> {
             AttributeValue sortKeyValue = keyMap.get(sortKeyName);
             if (sortKeyValue != null) {
-                keyBuilder.sortValue(extractKeyValue(sortKeyValue));
+                keyBuilder.sortValue(sortKeyValue);
             }
         });
         
