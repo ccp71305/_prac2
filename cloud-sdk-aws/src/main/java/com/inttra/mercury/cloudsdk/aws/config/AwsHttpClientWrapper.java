@@ -5,14 +5,13 @@ import lombok.Getter;
 import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.async.SdkAsyncHttpClient;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
-import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
+import software.amazon.awssdk.http.crt.AwsCrtAsyncHttpClient;
 
 import java.time.Duration;
 
 import static com.inttra.mercury.cloudsdk.storage.util.StorageConfigConstants.DEFAULT_CONNECTION_ACQUISITION_TIMEOUT_MILLIS;
 import static com.inttra.mercury.cloudsdk.storage.util.StorageConfigConstants.DEFAULT_CONNECTION_TIMEOUT_MILLIS;
 import static com.inttra.mercury.cloudsdk.storage.util.StorageConfigConstants.DEFAULT_MAX_ASYNC_CONCURRENCY;
-import static com.inttra.mercury.cloudsdk.storage.util.StorageConfigConstants.DEFAULT_TLS_NEGOTIATION_TIMEOUT_MILLIS;
 
 public class AwsHttpClientWrapper implements CloudHttpClient {
     private final Object underlyingClient;
@@ -63,11 +62,10 @@ public class AwsHttpClientWrapper implements CloudHttpClient {
     
     public static AwsHttpClientWrapper defaultAsyncClient() {
         return ofAsync(
-            NettyNioAsyncHttpClient.builder()
+            AwsCrtAsyncHttpClient.builder()
                 .connectionTimeout(Duration.ofSeconds(DEFAULT_CONNECTION_TIMEOUT_MILLIS))
                 .maxConcurrency(DEFAULT_MAX_ASYNC_CONCURRENCY)
                 .connectionAcquisitionTimeout(Duration.ofSeconds(DEFAULT_CONNECTION_ACQUISITION_TIMEOUT_MILLIS))
-                .tlsNegotiationTimeout(Duration.ofMillis(DEFAULT_TLS_NEGOTIATION_TIMEOUT_MILLIS))
                 .build());        
     }
     

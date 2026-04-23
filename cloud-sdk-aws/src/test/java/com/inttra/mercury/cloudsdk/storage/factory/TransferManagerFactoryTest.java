@@ -14,7 +14,7 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.http.async.SdkAsyncHttpClient;
-import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
+import software.amazon.awssdk.http.crt.AwsCrtAsyncHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.transfer.s3.S3TransferManager;
 
@@ -56,7 +56,7 @@ class TransferManagerFactoryTest {
     @ParameterizedTest
     @MethodSource("validAsyncConfigProvider")
     void create_ShouldInitialize_WhenValidAsyncConfig(Region region, String endpointOverride, int threadPoolSize) {
-        asyncClient = NettyNioAsyncHttpClient.builder().build();
+        asyncClient = AwsCrtAsyncHttpClient.builder().build();
         AwsStorageConfig config = AwsStorageConfig.builder()
             .region(new AwsRegionWrapper(region))
             .credentialsProvider(createTestCredentials())
@@ -102,7 +102,7 @@ class TransferManagerFactoryTest {
         
         assertThat(httpClient)
             .isNotNull()
-            .isInstanceOf(NettyNioAsyncHttpClient.class);
+            .isInstanceOf(AwsCrtAsyncHttpClient.class);
     }
     
     private static Stream<Arguments> noHttpClientConfigProvider() {
@@ -174,7 +174,7 @@ class TransferManagerFactoryTest {
         SdkAsyncHttpClient httpClient = TransferManagerFactory.resolveAsyncHttpClient(config);
         assertThat(httpClient)
             .isNotNull()
-            .isInstanceOf(NettyNioAsyncHttpClient.class);
+            .isInstanceOf(AwsCrtAsyncHttpClient.class);
     }
     
     private static Stream<Arguments> configProvider() {

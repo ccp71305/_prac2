@@ -19,7 +19,6 @@ import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.http.async.SdkAsyncHttpClient;
 import software.amazon.awssdk.http.crt.AwsCrtAsyncHttpClient;
-import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.retries.DefaultRetryStrategy;
 import software.amazon.awssdk.retries.api.RetryStrategy;
@@ -309,7 +308,7 @@ class S3ClientFactoryTest {
                 if (isAsync) {
                     assertThat(config.getAsyncHttpClientForTesting())
                         .isNotNull()
-                        .isInstanceOf(NettyNioAsyncHttpClient.class); // Changed from AwsCrtAsyncHttpClient
+                        .isInstanceOf(AwsCrtAsyncHttpClient.class);
                 } else {
                     assertThat(config.getHttpClientForTesting())
                         .isNotNull()
