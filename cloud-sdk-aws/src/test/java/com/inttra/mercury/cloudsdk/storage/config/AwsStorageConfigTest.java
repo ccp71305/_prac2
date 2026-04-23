@@ -17,7 +17,6 @@ import software.amazon.awssdk.http.async.SdkAsyncHttpClient;
 import software.amazon.awssdk.http.crt.AwsCrtAsyncHttpClient;
 import software.amazon.awssdk.http.crt.AwsCrtHttpClient;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
-import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
 
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.retries.DefaultRetryStrategy;
@@ -433,7 +432,7 @@ class AwsStorageConfigTest {
             return Stream.of(
                 Arguments.of(createApacheHttpClient(), null, ApacheHttpClient.class, false),
                 Arguments.of(createUrlConnectionHttpClient(), null, UrlConnectionHttpClient.class, false),
-                Arguments.of(null, createNettyHttpClient(), NettyNioAsyncHttpClient.class, true),
+                Arguments.of(null, createCrtAsyncHttpClient(), AwsCrtAsyncHttpClient.class, true),
                 Arguments.of(createCrtHttpClient(), null, AwsCrtHttpClient.class, false),                
                 Arguments.of(null, createCrtAsyncHttpClient(), AwsCrtAsyncHttpClient.class, true)
             
@@ -465,13 +464,6 @@ class AwsStorageConfigTest {
     private static UrlConnectionHttpClient createUrlConnectionHttpClient() {
         return (UrlConnectionHttpClient) UrlConnectionHttpClient.builder()
             .connectionTimeout(DEFAULT_TIMEOUT)
-            .build();
-    }
-    
-    private static NettyNioAsyncHttpClient createNettyHttpClient() {
-        return (NettyNioAsyncHttpClient) NettyNioAsyncHttpClient.builder()
-            .connectionTimeout(DEFAULT_TIMEOUT)
-            .maxConcurrency(DEFAULT_MAX_CONNECTIONS)
             .build();
     }
     

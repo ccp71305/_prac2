@@ -259,10 +259,6 @@ This now aligns with the command name being passed to a Docker script in Jenkins
 So allowed pr in the TABLE_PREFIX_PATTERN which now is "^(inttra2?|inttra)_(prod|pr|qa|int|test|cvt)_.*"
 
 ### Commons v1.0.22-SNAPSHOT
-This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
-This branch is not yet merged to the main branch.
-This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
-Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
 
 1. Fixed EnhancedDynamoRepository::convertToEnhancedKey() to preserve DynamoDB Number (N) type for numeric partition and sort keys.
 Previously, the method extracted the key value as a String via extractKeyValue() and then passed it to Key.Builder.partitionValue(String),
@@ -270,5 +266,13 @@ which always created a String-typed (S) AttributeValue regardless of the origina
 when using entities with numeric (Long, Integer, etc.) partition keys.
 The fix passes the AttributeValue directly to Key.Builder.partitionValue(AttributeValue), preserving the original type information.
 2. Added NumericKeyRepositoryIT integration test in cloud-sdk-aws to verify EnhancedDynamoRepository operations with Long partition keys.
+
+### Commons v1.0.23-SNAPSHOT
+This is the latest snapshot version of the commons module from the feature branch 'feature/ION-12310-commons-cloudsdk-refactoring'
+This branch is not yet merged to the main branch.
+This branch is used for the cloud sdk refactoring and to integrate the Inttra Applications with the latest cloudsdk libraries.
+Once all the applications are migrated to the cloudsdk libraries, this branch will be merged to the main branch.
+
+1. Removed Netty dependency and implementation from cloud-sdk-aws. It is not used by mercury-service applications.
 ---
 
